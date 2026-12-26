@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% block title %}Player settings{% endblock %}
+{% block main %}
+<a class="back" href="{% url 'mine' %}">← My games</a>
+<section class="match-banner"><h1>Player settings</h1><p>Manage password recovery and match notifications for {{ user.username }}.</p></section>
+{% if not shared %}
+<section class="panel pad recovery-row">
+  <div><div class="eyebrow">ACCOUNT SECURITY</div><h2>Recovery email</h2>
+  {% if recovery_address %}<p>{{ recovery_address }} <span class="badge">Verified</span></p>
+  {% else %}<p>Verify your email now so you can reset a forgotten password.</p>{% endif %}</div>
+  <a class="btn dark" href="{% url 'link_email' %}">{% if recovery_address %}Change email{% else %}Add recovery email{% endif %}</a>
+</section>
+{% endif %}
+<div class="two balanced">
+<section class="panel pad">
+<div class="eyebrow">PLAYMERGE</div>
+<div class="row"><h2>Alerts inbox</h2><span class="badge">{{ unread_alerts }} unread</span></div>
+<p>See your invitations, booking changes, messages and payment updates in one place.</p>
+<a class="btn dark full" href="{% url 'inbox' %}">Open alerts</a>
+</section>
+<section class="panel pad"><div class="eyebrow">MATCH UPDATES</div>
+<h2>WhatsApp alerts</h2>
+<p>Get booking, invitation, cancellation, message and settlement updates. Private message text stays in PlayMerge.</p>
+{% if number and not shared %}<p class="feedback">Subscribed as {{ number }}</p><form method="post">{% csrf_token %}<button name="action" value="disable_alerts" class="danger">Turn off WhatsApp</button></form>{% endif %}
+{% if not available %}<span class="badge warm">Provider not connected</span><p>Your updates are available in the Alerts inbox. The server needs WhatsApp provider credentials to send messages.</p>
+{% elif not shared and not number %}
+{% if verify_number %}<form method="post" class="stack settings-form">{% csrf_token %}
+<label for="wa-code">WhatsApp verification code for {{ verify_number }}</label><input name="code" id="wa-code" autocomplete="one-time-code" required inputmode="numeric" maxlength="10"><button class="dark" name="action" value="verify_phone">Verify &amp; subscribe</button></form>{% endif %}
+<form method="post" class="stack settings-form">{% csrf_token %}
+<div><label for="wa-number">Your Indian mobile number</label><input type="tel" id="wa-number" name="phone" required maxlength="24"></div>
+<div><label for="wa-pass">Confirm password</label><input type="password" id="wa-pass" name="password" autocomplete="current-password" required></div>
+<label class="check"><input type="checkbox" required name="consent" value="yes">I agree to receive verification and match updates on my WhatsApp number. I can opt out here.</label>
+<button name="action" value="send_phone" class="soft">Send WhatsApp code</button></form>
+{% endif %}
+{% if shared and available %}
+<p>Create a personal account to link your WhatsApp number.</p>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'signup' %}"><button class="soft">Sign out &amp; create account</button></form>
+{% endif %}</section>
+</div>{% endblock %}

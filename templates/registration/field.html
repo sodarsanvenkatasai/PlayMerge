@@ -1,0 +1,14 @@
+<div class="auth-field">
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  <div class="field-wrap">
+    <svg class="ico" aria-hidden="true"><use href="{% if field.name == 'username' %}#account{% elif field.field.widget.input_type == 'email' %}#mail{% else %}#key{% endif %}"/></svg>
+    {{ field }}
+    {% if field.field.widget.input_type == 'password' %}
+      <button type="button" hidden class="reveal" aria-label="Show {{ field.label|lower }}" aria-pressed="false" aria-controls="{{ field.id_for_label }}">
+        <svg class="ico" aria-hidden="true"><use href="#eye"/><path d="M3 3l18 18"/></svg>
+      </button>
+    {% endif %}
+  </div>
+  {{ field.errors }}
+  {% if field.help_text %}<div class="helptext" id="{{ field.id_for_label }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+</div>

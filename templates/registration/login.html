@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block main %}
+<section class="auth panel">
+  {% include 'registration/poster.html' %}
+  <div class="credentials">
+    <div class="eyebrow">PLAYER SIGN IN</div>
+    <h1>Welcome back</h1>
+    <p>Sign in to join a match or manage your games.</p>
+    <form method="post" class="login-form">{% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form.visible_fields %}{% include "registration/field.html" %}{% endfor %}
+      <a class="forgot-link" href="{% url 'forgot' %}">Forgot password?</a>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="dark full">Sign in <svg class="ico"><use href="#arrow"/></svg></button>
+    </form>
+    <p class="switch">New to PlayMerge? <a href="{% url 'signup' %}">Create an account</a></p>
+  </div>
+</section>
+{% endblock %}

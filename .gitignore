@@ -1,0 +1,15 @@
+.venv/
+.env
+*.log
+__pycache__/
+*.pyc
+*.sqlite3*
+staticfiles/
+.local-key
+.qa/
+.DS_Store
+
+node_modules/
+.ruff_cache/
+PlayMerge-Source.zip
+gmail.xml

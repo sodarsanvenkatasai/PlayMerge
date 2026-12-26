@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Contact sharing{% endblock %}{% block main %}
+<a class="back" href="{% url 'detail' match.pk %}">← {{ match.venue }}</a>
+<section class="panel pad single"><div class="eyebrow">THIS MATCH ONLY</div><h2>Share with {{ match.host.username }}</h2>
+<p>Only your host can see this number. Sharing ends when you leave or the game is cancelled or completed. You can always use private messages instead.</p>
+<form method="post" class="stack">{% csrf_token %}
+<div>{{ form.phone.label_tag }}{{ form.phone }}{{ form.phone.errors }}</div>
+<label class="check">{{ form.whatsapp }} {{ form.whatsapp.label }}</label>
+<button class="dark" name="action" value="save">{% if guest.contact_phone %}Update shared number{% else %}Share my number{% endif %}</button>
+{% if guest.contact_phone %}<button class="danger" name="action" value="remove" formnovalidate>Stop sharing</button>{% endif %}</form>
+</section>{% endblock %}

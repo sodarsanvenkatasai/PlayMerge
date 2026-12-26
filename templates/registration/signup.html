@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block main %}
+<section class="auth panel">
+  {% include 'registration/poster.html' %}
+  <div class="credentials">
+    <div class="eyebrow">PLAYER REGISTRATION</div>
+    <h1>Join PlayMerge</h1>
+    <p>Choose a username your teammates will recognise.</p>
+    <form method="post" class="login-form">{% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form.visible_fields %}
+        {% include "registration/field.html" %}
+        {% if field.name == "recovery_email" and channel == "test" %}
+          <small class="mail-note">Local test mode · Use a unique address ending in @example.test.</small>
+        {% endif %}
+      {% endfor %}
+      <button class="dark full">Create account <svg class="ico"><use href="#arrow"/></svg></button>
+    </form>
+    <p class="switch">Already playing? <a href="{% url 'login' %}">Sign in</a></p>
+  </div>
+</section>
+{% endblock %}

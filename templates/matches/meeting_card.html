@@ -1,0 +1,23 @@
+{% load game %}
+<section id="meetup" class="panel pad">
+<div class="eyebrow">CONFIRMED GROUPS ONLY</div>
+<h2>Contact &amp; directions</h2>
+<div class="host-identity"><span class="initial" aria-hidden="true">{{ meeting.host|first|upper }}</span>
+<div><small>Match host</small><br><strong>{{ meeting.host }}</strong></div></div>
+{% if not host %}<a id="message-host" class="btn dark full" href="{% url 'chat' match.id mine.booking_id %}">Message host</a>
+<a class="btn soft full" id="my-contact" href="{% url 'contact' match.id %}">{% if contact_shared %}Manage my shared number{% else %}Share my phone with host{% endif %}</a>{% endif %}
+{% if meeting.phone and host %}<p>Shared with confirmed groups<br><strong>{{ meeting.phone }}</strong>{% if meeting.whatsapp %} · WhatsApp enabled{% endif %}</p>
+{% elif meeting.phone %}
+<div class="contact-actions"><a id="call-host" class="btn soft" href="tel:{{ meeting.phone }}">Call {{ meeting.phone }}</a>
+{% if meeting.whatsapp %}<a id="whatsapp" rel="noopener noreferrer" class="btn soft" target="_blank" href="{{ meeting.whatsapp }}">WhatsApp ↗</a>{% endif %}</div>
+{% endif %}
+<div class="bottom"><h3 class="meta"><svg class="ico"><use href="#pin"/></svg>Turf entrance</h3>
+{% if meeting.address %}<p id="address">{{ meeting.address|linebreaksbr }}</p>
+<small>{{ match.area }} · {{ match.city|cityname }}{% if not meeting.pin %} · Map uses an address search{% endif %}</small>
+{% else %}<p>{% if match.publish_payload.demo %}Demo match. {% endif %}The host hasn’t added the exact entrance yet. {% if host %}Add a full address or pin below.{% else %}Message the host for directions.{% endif %}</p>{% endif %}
+<a id="map-link" class="btn soft full" href="{{ meeting.maps }}" target="_blank" rel="noopener noreferrer">{% if meeting.address %}Open in Google Maps{% else %}Preview area in Google Maps{% endif %} ↗</a>
+{% if meeting.directions %}<a id="directions" class="btn soft full" href="{{ meeting.directions }}" target="_blank" rel="noopener noreferrer">Get directions ↗</a>{% endif %}
+{% if meeting.proof %}<a id="proof-link" class="btn soft full" href="{% url 'proof' match.pk %}" target="_blank" rel="noopener noreferrer">View booking proof ↗</a><small>Uploaded by the host. Check the venue and date.</small>{% endif %}
+</div>
+{% if host %}<a id="edit-meetup" class="btn dark full" href="{% url 'meetup_edit' match.id %}">Edit contact &amp; directions</a><small>Update the pin, booking proof or UPI ID here.</small>{% endif %}
+</section>

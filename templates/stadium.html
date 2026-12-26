@@ -1,0 +1,164 @@
+<svg class="stadium"{% if wide %} preserveAspectRatio="xMaxYMid meet"{% endif %} aria-hidden="true" viewBox="0 0 660 380" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <radialGradient id="sky"><stop stop-color="#45b0ff"/><stop offset=".55" stop-color="#254dff"/><stop offset="1" stop-color="#2037cf" stop-opacity="0"/></radialGradient>
+  <radialGradient id="halo"><stop stop-color="#edfdff"/><stop offset=".23" stop-color="#8efaff" stop-opacity=".72"/><stop offset="1" stop-color="#68a8ff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="beam" x2="0" y2="1"><stop stop-color="#aeffff" stop-opacity=".52"/><stop offset="1" stop-color="#91eeff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="orange"><stop stop-color="#fa8515"/><stop offset=".3" stop-color="#ffce36"/><stop offset=".5" stop-color="#fff19a"/><stop offset=".65" stop-color="#ffc23a"/><stop offset="1" stop-color="#de4713"/></linearGradient>
+  <linearGradient id="field" x2="0.2" y2="1"><stop stop-color="#2178ff"/><stop offset="1" stop-color="#101967"/></linearGradient>
+  <linearGradient id="trail"><stop stop-color="#24bfff" stop-opacity="0"/><stop offset=".48" stop-color="#61eeff"/><stop offset=".96" stop-color="#fff"/></linearGradient>
+  <radialGradient id="red" cx=".33" cy=".2" r=".84"><stop stop-color="#ffae75"/><stop offset=".23" stop-color="#ff583d"/><stop offset=".54" stop-color="#fe2739"/><stop offset=".82" stop-color="#b40833"/><stop offset=".96" stop-color="#6a1134"/><stop offset="1" stop-color="#fa7155"/></radialGradient>
+  <pattern id="lamps" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.3" fill="#fff"/></pattern>
+  <pattern id="stands" width="32" height="16" patternUnits="userSpaceOnUse">
+    <path fill="#447efb" d="M0 3h8v3H0zM14 12h7v3h-7zM26 1h4v4h-4z"/><path fill="#87c9ff" d="M1 11h4v3H1zM14 1h5v3h-5zM25 9h6v3h-6z"/>
+  </pattern>
+  <g id="flood">
+    <path d="M-4 0h8l5 165H-9Z" fill="#122367"/>
+    <path d="M-1 0h2v152h-4Z" fill="#4084ff"/>
+    <circle r="92" fill="url(#halo)"/>
+    <rect x="-43" y="-23" width="86" height="46" rx="6" fill="#4ea4f4" stroke="#9ff4ff" stroke-width="2"/>
+    <rect x="-40" y="-20" width="80" height="40" fill="url(#lamps)"/>
+  </g>
+  <g id="wicket">
+    <rect x="-12" y="-210" width="24" height="210" rx="7" fill="url(#orange)"/>
+    <path d="M-12-192h24v10h-24zm0 14h24v4h-24zm0 80h24v48h-24z" fill="#102b91"/>
+    <path d="M-5-92h10L-3-81h-5zm0 15h10L-3-66h-5z" fill="#fff"/>
+    <ellipse cy="-207" rx="10" ry="4" fill="#fff6bc"/>
+  </g>
+  <g id="bail">
+    <rect x="-4" y="-37" width="8" height="74" rx="3" fill="url(#orange)"/>
+    <rect x="-9" y="-23" width="18" height="46" rx="6" fill="url(#orange)"/>
+    <path stroke="#bc4d0a" stroke-width="2.4" d="M-9-14H9M-9 14H9"/>
+  </g>
+  <clipPath id="ball-clip"><circle r="87"/></clipPath>
+  <path id="seam" d="M-98 11Q-8-52 98 10"/>
+  <path id="spark" d="M0-14 2-2 14 0 2 2 0 14-2 2-14 0-2-2Z"/>
+</defs>
+{% if wide %}
+<g class="panorama">
+  <defs>
+    <linearGradient id="rim-light" x2="0" y2="1">
+      <stop stop-color="#1271fc"/><stop offset=".45" stop-color="#0b298c"/><stop offset="1" stop-color="#080e53"/>
+    </linearGradient>
+    <linearGradient id="wake" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#215aff" stop-opacity="0"/><stop offset=".46" stop-color="#329bff"/>
+      <stop offset=".86" stop-color="#70f9ff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <g id="tower">
+      <use href="#flood"/>
+      <path class="beam" d="M-40 10 80 340H432L40 10Z" fill="url(#beam)"/>
+    </g>
+    <g id="crowd">
+      <path d="M-2100 12 Q-370 383 750 128V353H-2100Z"/>
+    </g>
+  </defs>
+  <ellipse cx="15" cy="201" rx="1000" ry="300" fill="url(#sky)"/>
+  <g fill="#b9faff" class="glints">
+    <use href="#spark" x="-622" y="118"/><use href="#spark" x="-245" y="48"/>
+    <use href="#spark" x="-61" y="163"/><use href="#spark" x="325" y="71"/>
+    <path d="M-410 112h4v4h-4zm232 -38h5v5h-5zm245 8h4v4h-4zm57 -38h5v5h-5zm230 94h6v6h-6z"/>
+  </g>
+  <g class="lights">
+    <g transform="translate(-1050 109) rotate(-14) scale(.87)"><use href="#tower"/></g>
+    <g transform="translate(-575 93) rotate(-11) scale(1.13)"><use href="#tower"/></g>
+    <g transform="translate(-233 120) rotate(-6) scale(.78)"><use href="#tower"/></g>
+    <g transform="translate(44 122) rotate(-10)"><use href="#tower"/></g>
+    <g transform="translate(604 128) rotate(10) scale(-.94 .94)"><use href="#tower"/></g>
+  </g>
+  <g transform="translate(0 -44)">
+  <use href="#crowd" fill="url(#rim-light)" stroke="#5bcbff" stroke-width="6"/>
+  <use href="#crowd" fill="url(#stands)" opacity=".78"/>
+  <path d="M-2100 47Q-370 418 750 163V380H-2100Z" stroke="#48baff" stroke-width="3" fill="#0a116c"/>
+  <path d="M-2100 55Q-370 426 750 171V380H-2100Z" stroke="#b9fcff" stroke-width="2" fill="url(#stands)"/>
+  <path d="M-2100 188Q-510 413 750 238V380H-2100Z" fill="url(#field)" stroke="#4fcdff" stroke-width="7"/>
+  </g>
+  <path d="M-1520 311 554 275 768 352-1540 362Z" fill="#387dfa"/>
+  <path d="M-1520 310 554 275M699 350 554 275M336 303 646 300M332 289 331 323" fill="none" stroke="#c0efff" stroke-width="3"/>
+  <g class="camera-lights" transform="translate(0 -44)" fill="url(#halo)">
+    <circle cx="-694" cy="236" r="26"/><circle cx="-343" cy="257" r="19"/><circle cx="-10" cy="262" r="29"/>
+    <circle cx="225" cy="241" r="17"/><circle cx="564" cy="209" r="32"/>
+  </g>
+  <g class="carry" fill="none" stroke-linecap="round">
+    <path class="flight-line" d="M-1040 57Q-535 118 -252 279Q55 126 415 145" stroke="url(#wake)" stroke-width="8" pathLength="1"/>
+    <g class="pitch-mark" transform="translate(-252 301)" stroke="#ffdb60">
+      <ellipse class="skip-ring" rx="110" ry="12" stroke-width="5"/>
+      <path class="skip-spray" d="m-5 0-88-37m102 37 74-53M-13 0l-50-10M8 0l98-18" stroke-width="5"/>
+    </g>
+  </g>
+  <g class="ribbons" fill="none" stroke="url(#wake)" stroke-linecap="round">
+    <path d="M-1250 26Q-482 380 177 194" stroke-width="28" opacity=".32"/>
+    <path d="M-1240 -22Q-515 381 201 176" stroke-width="5" opacity=".85"/>
+    <path d="M-924 133Q-412 342 209 155" stroke-width="3"/>
+    <path d="M-971 254Q-409 351 228 151" stroke-width="14" opacity=".6"/>
+    <path d="M-811 339Q-307 325 219 184" stroke-width="5"/>
+    <path d="M-640 356Q-298 339 233 220" stroke-width="2"/>
+  </g>
+</g>
+{% endif %}
+<g class="compact-stands">
+<ellipse cx="368" cy="210" rx="375" ry="252" fill="url(#sky)"/>
+<g fill="#c0edff" class="glints"><use href="#spark" transform="translate(191 98) scale(.74)"/><use href="#spark" transform="translate(590 54) scale(.96)"/><use href="#spark" transform="translate(289 53) scale(.42)"/><circle cx="154" cy="55" r="2"/><circle cx="565" cy="108" r="2.5"/><circle cx="376" cy="22" r="2"/></g>
+<g opacity=".86">
+  <g transform="translate(100 148) rotate(-14) scale(.74)"><use href="#flood"/><path d="M-40 12 50 230H400L40 12Z" class="beam" fill="url(#beam)"/></g>
+  <g transform="translate(603 126) rotate(12) scale(.85)"><use href="#flood"/><path d="M40 12-50 230H-400L-40 12Z" class="beam" fill="url(#beam)"/></g>
+</g>
+<path d="M-20 203Q314 311 690 190V380H-20Z" fill="#0d206c"/>
+<path d="M-20 223Q314 327 690 210V330H-20Z" fill="url(#stands)" opacity=".78"/>
+<path d="M-20 205Q314 313 690 192M-20 248Q314 344 690 235" stroke="#7ed8ff" stroke-width="4" fill="none"/>
+<path d="M-20 284Q320 342 690 273V380H-20Z" fill="url(#field)" stroke="#3facff" stroke-width="6"/>
+<path d="m36 380 370-64 117 5 166 59z" fill="#3887ff"/>
+<path d="m-32 376 426-57m310 48-166-46m-257 27 360-4" fill="none" stroke="#d3f4ff" stroke-width="3"/>
+<ellipse cx="430" cy="335" rx="121" ry="9" fill="#11136a" opacity=".57"/>
+<path class="speed" d="m9 264 471-135-237 118L0 283z" fill="url(#trail)" opacity=".35"/>
+</g>
+<g class="wickets">
+  <g class="stump"><use href="#wicket" transform="translate(413 334) rotate(-12)"/></g>
+  <g class="stump"><use href="#wicket" transform="translate(467 331) rotate(5)"/></g>
+  <g class="stump"><use href="#wicket" transform="translate(519 327) rotate(14)"/></g>
+  <g class="bails"><g class="flying"><use href="#bail" transform="translate(516 68) rotate(59)"/></g><g class="flying"><use href="#bail" transform="translate(406 65) rotate(-51) scale(.9)"/></g></g>
+</g>
+<g class="impact" aria-hidden="true" transform="translate(447 144)">
+  <circle class="shock" r="116" stroke="#ffe69d" stroke-width="4" fill="none"/>
+  <circle class="flash" r="170" fill="url(#halo)"/>
+  <g transform="rotate(0)"><path class="shard" fill="#9cfbff" d="M0 -4l23 4L0 4Z" style="--distance:107px"/></g>
+  <g transform="rotate(24)"><path class="shard" fill="#fff" d="M0 -4l29 4L0 4Z" style="--distance:123px"/></g>
+  <g transform="rotate(45)"><path class="shard" fill="#ffd341" d="M0 -4l35 4L0 4Z" style="--distance:139px"/></g>
+  <g transform="rotate(68)"><path class="shard" fill="#9cfbff" d="M0 -4l41 4L0 4Z" style="--distance:155px"/></g>
+  <g transform="rotate(97)"><path class="shard" fill="#fff" d="M0 -4l23 4L0 4Z" style="--distance:171px"/></g>
+  <g transform="rotate(119)"><path class="shard" fill="#ffd341" d="M0 -4l29 4L0 4Z" style="--distance:107px"/></g>
+  <g transform="rotate(161)"><path class="shard" fill="#9cfbff" d="M0 -4l35 4L0 4Z" style="--distance:123px"/></g>
+  <g transform="rotate(191)"><path class="shard" fill="#fff" d="M0 -4l41 4L0 4Z" style="--distance:139px"/></g>
+  <g transform="rotate(216)"><path class="shard" fill="#ffd341" d="M0 -4l23 4L0 4Z" style="--distance:155px"/></g>
+  <g transform="rotate(235)"><path class="shard" fill="#9cfbff" d="M0 -4l29 4L0 4Z" style="--distance:171px"/></g>
+  <g transform="rotate(259)"><path class="shard" fill="#fff" d="M0 -4l35 4L0 4Z" style="--distance:107px"/></g>
+  <g transform="rotate(285)"><path class="shard" fill="#ffd341" d="M0 -4l41 4L0 4Z" style="--distance:123px"/></g>
+  <g transform="rotate(317)"><path class="shard" fill="#9cfbff" d="M0 -4l23 4L0 4Z" style="--distance:139px"/></g>
+  <g transform="rotate(336)"><path class="shard" fill="#fff" d="M0 -4l29 4L0 4Z" style="--distance:155px"/></g>
+</g>
+<g class="burst" fill="#ffce3b"><path d="m429 155 37-69-8 48 66-32-46 45 75-10-83 37z"/><path d="m357 115-16-36 28 30zm153 62 34 6-37 5z"/></g>
+<g class="streak" fill="none" stroke="url(#trail)" stroke-linecap="round">
+  <path d="M-50 320Q137 285 376 134" stroke-width="24" opacity=".32"/>
+  <path d="M-60 289Q169 258 349 124" stroke-width="6"/>
+  <path d="M5 316Q149 296 371 163" stroke-width="3"/>
+  <path d="M40 354Q271 311 388 187" stroke-width="10"/>
+  <path d="M86 210 315 137" stroke-width="2"/>
+</g>
+<ellipse class="shadow" cx="278" cy="337" rx="87" ry="8" fill="#070f56" opacity=".39"/>
+<g class="delivery-point" transform="translate(306 202)">
+  <g class="leather">
+    {% if wide %}<g class="ball-glow"><circle r="134" fill="url(#halo)" opacity=".62"/></g>{% endif %}
+    <circle r="87" fill="url(#red)" stroke="#ff8963" stroke-width="2"/>
+    <g clip-path="url(#ball-clip)" transform="rotate(-48)">
+      <use href="#seam" fill="none" stroke="#750e2d" stroke-width="27" opacity=".6"/>
+      <use href="#seam" fill="none" stroke="#ed492f" stroke-width="23"/>
+      <g stroke="#ffe6ad" stroke-width="2.3" fill="none" stroke-dasharray="4 3">
+        <use href="#seam" y="-10"/><use href="#seam" y="-6"/><use href="#seam" y="6"/><use href="#seam" y="10"/>
+      </g>
+      <use href="#seam" fill="none" stroke="#781c2d" stroke-width="6"/>
+      <use href="#seam" fill="none" stroke="#fff9db" stroke-width="3.8" stroke-dasharray="3.5 1"/>
+    </g>
+    <path d="M-60-55Q-12-96 42-68" fill="none" stroke="#fff3ca" opacity=".68" stroke-width="4" stroke-linecap="round"/>
+    <path d="M14 79Q63 67 79 16" fill="none" stroke="#ff906a" opacity=".55" stroke-width="3"/>
+  </g>
+</g>
+<g class="shine" fill="#fff6cb"><use href="#spark" x="402" y="180"/><use href="#spark" x="200" y="254"/><use href="#spark" transform="translate(553 220) scale(.6)"/></g>
+</svg>

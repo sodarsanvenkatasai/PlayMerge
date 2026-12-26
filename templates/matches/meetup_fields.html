@@ -1,0 +1,20 @@
+<div class="eyebrow">CONFIRMED GROUPS ONLY</div>
+<h2>Contact &amp; directions</h2>
+<p>Players can message you inside PlayMerge after booking. Add the exact turf entrance so they can find you.</p>
+<div class="stack">
+{{ meeting_form.non_field_errors }}
+{% for field in meeting_form %}
+<div>{% if field.name == "whatsapp" %}
+<label class="check">{{ field }} {{ field.label }}</label>
+{% else %}{{ field.label_tag }}{{ field }}{% endif %}
+{% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>
+{% endfor %}
+</div>
+
+<div class="proof-box"><h3>Turf booking proof</h3>
+<p>Upload a JPG, PNG or WebP receipt up to 5 MB. Hide payment details, phone numbers and access codes first. Only confirmed groups can view it.</p>
+{% if has_proof %}<a class="btn soft" target="_blank" rel="noopener" href="{% url 'proof' match.pk %}">View current proof ↗</a>
+<label class="check"><input name="delete_proof" type="checkbox">Remove current proof on save</label>{% endif %}
+{{ proof_form.proof.label_tag }}{{ proof_form.proof }}{{ proof_form.proof.errors }}
+<small>A new upload replaces the previous image.</small>
+</div>

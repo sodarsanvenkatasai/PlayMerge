@@ -1,0 +1,45 @@
+{% load static %}<!doctype html>
+<html lang="en-IN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="{% static 'mark.svg' %}" type="image/svg+xml">
+<title>{% block title %}Find a game{% endblock %} · PlayMerge</title>
+<link rel="preload" href="{% static 'fonts/outfit.woff2' %}" as="font" type="font/woff2" crossorigin>
+<link href="{% static 'css/base.css' %}?v=arena2" rel="stylesheet">
+<link href="{% static 'css/connect.css' %}?v=lineups1" rel="stylesheet">
+<link href="{% static 'css/motion.css' %}?v=wide3" rel="stylesheet">
+<script src="{% static 'js/site.js' %}?v=lineups1" defer></script>
+{% block head %}{% endblock %}</head>
+<body class="page-{{ request.resolver_match.url_name }}" data-user="{{ user.pk|default:0 }}">
+<a class="skip" href="#main">Skip to content</a>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+<symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-15a3 3 0 0 1 0 6m2 3q4 1 4 6"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="date" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18m-13 5h2m4 0h2"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="list-mode" viewBox="0 0 24 24"><path d="M4 6h1M4 12h1M4 18h1M9 6h12M9 12h12M9 18h12"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
+<symbol id="account" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="stadium" viewBox="0 0 24 24"><ellipse cx="12" cy="10" rx="10" ry="4"/><path d="M2 10l2 8q8 4 16 0l2-8M12 6V1l5 1.5L12 4M9 20v-3h6v3"/></symbol>
+<symbol id="cricket" viewBox="0 0 24 24"><path d="m3 18 9-11 5 5L6 21zM14.5 9.5l6-6"/><circle cx="18.5" cy="18.5" r="2.6"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="m10 14 4-4m-6 7-1 1a4 4 0 0 1-5-6l5-5a4 4 0 0 1 6 0M16 7l1-1a4 4 0 1 1 5 6l-5 5a4 4 0 0 1-6 0"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M3 4l18 8-18 8 2-8Zm3 8h15"/></symbol>
+</svg>
+<header><nav class="wrap"><a class="brand" href="{% url 'list' %}" aria-label="PlayMerge home"><img width="40" height="40" src="{% static 'mark.svg' %}" alt=""><span>Play<span>Merge</span></span></a>
+<div class="links"><a {% if request.resolver_match.url_name == "list" %}aria-current="page"{% endif %} href="{% url 'list' %}">Find a game</a>
+<a {% if request.resolver_match.url_name == "mine" %}aria-current="page"{% endif %} href="{% url 'mine' %}">My games</a>
+{% if user.is_authenticated %}<a href="{% url 'inbox' %}" {% if request.resolver_match.url_name == "inbox" %}aria-current="page"{% endif %}>Alerts{% if unread_alerts %}<span class="alert-count">{{ unread_alerts }}</span>{% endif %}</a>{% endif %}</div>
+<div class="actions">
+{% if user.is_authenticated %}<details class="profile"><summary>{{ user.username|truncatechars:13 }} ▾</summary><div><a href="{% url 'mine' %}">Dashboard</a><a href="{% url 'preferences' %}">Settings</a>{% if user.is_staff %}<a href="/admin/">Staff area</a>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="text">Sign out</button></form></div></details>
+{% elif request.resolver_match.url_name == "login" %}<a href="{% url 'signup' %}">Sign up</a>{% else %}<a href="{% url 'login' %}">Sign in</a>{% endif %}
+<a class="btn dark" href="{% url 'create' %}"><span aria-hidden="true">＋</span> Host a match</a></div>
+</nav></header>
+<main id="main" class="wrap">{% for message in messages %}<p role="status" class="feedback">{{ message }}</p>{% endfor %}
+{% block main %}{% endblock %}</main>
+<footer class="wrap"><b><img width="22" height="22" src="{% static 'mark.svg' %}" alt=""> PlayMerge</b><span><svg class="ico"><use href="#time"/></svg> All times in IST</span></footer>
+<noscript>Enable JavaScript for bookings and live updates.</noscript>
+</body></html>

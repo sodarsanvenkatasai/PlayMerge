@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 240">
+<defs>
+<radialGradient id="felt" cx=".33" cy=".24" r=".8"><stop stop-color="#faffad"/><stop offset=".42" stop-color="#d7fa50"/><stop offset=".77" stop-color="#adcf2f"/><stop offset="1" stop-color="#719229"/></radialGradient>
+<clipPath id="clip"><circle r="82"/></clipPath>
+<filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".59" numOctaves="3" stitchTiles="stitch"/></filter>
+<filter id="blur"><feGaussianBlur stdDeviation="7"/></filter>
+<pattern id="dots" patternUnits="userSpaceOnUse" width="10" height="10"><circle cx="4" cy="4" r=".95" fill="#9cebd0"/></pattern>
+</defs>
+<path fill="url(#dots)" d="M189 0H510V240H189z" opacity=".16"/>
+<g stroke="#8be7ad" fill="none" opacity=".42" transform="rotate(-24 343 131)"><ellipse cx="352" cy="120" rx="243" ry="112"/><ellipse cx="352" cy="120" rx="265" ry="132"/><ellipse cx="352" cy="120" rx="202" ry="94" stroke-dasharray="6 6"/><path d="M65 99h555m-555 42h555"/></g>
+<path d="M85 194 308 88M75 208l205-92M180 196l185-95" stroke="#caff66" stroke-width="3" opacity=".72" stroke-linecap="round"/>
+<ellipse cx="352" cy="193" rx="82" ry="11" filter="url(#blur)" fill="#041c16" opacity=".58"/>
+<g transform="translate(334 105) rotate(26)">
+<circle r="82" fill="url(#felt)"/>
+<g clip-path="url(#clip)">
+<path d="M-103-62C-43-63-33 72 96 27" stroke="#789924" fill="none" stroke-width="12" opacity=".53"/>
+<path d="M-103-63C-43-64-33 71 96 26" stroke="#fbffd8" fill="none" stroke-width="7"/>
+<path d="M-82-69Q-15-68 20-91" stroke="#ffffdd" fill="none" stroke-width="7"/>
+<rect x="-90" y="-90" width="180" height="180" filter="url(#noise)" opacity=".24" style="mix-blend-mode:multiply"/>
+</g></g></svg>

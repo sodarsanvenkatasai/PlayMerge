@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Player reviews{% endblock %}{% block main %}
+<a class="back" href="{% url 'detail' match.pk %}">← {{ match.venue }}</a>
+<section class="match-banner"><h1>Rate your teammates</h1><p>Rate a host or group leader you played with. Your name and comment are visible to that player. Average ratings can be shown to others.</p></section>
+<div class="two"><div class="stack">
+{% for group,review,stats in rows %}<form class="panel pad stack" method="post">{% csrf_token %}<input type="hidden" name="player" value="{{ group.leader_id }}">
+<div class="row"><h2>{{ group.leader.username }}{% if group.is_host %} · Host{% endif %}</h2>{% if stats %}<span class="badge warm">★ {{ stats.average|floatformat:1 }} · {{ stats.total }} rating{{ stats.total|pluralize }}</span>{% endif %}</div>
+<fieldset class="rating"><legend>Your rating</legend>
+{% for n in stars %}<label><input type="radio" name="score" value="{{ n }}" required {% if n == review.score %}checked{% endif %}><span>{{ n }} ★</span></label>{% endfor %}</fieldset>
+<div><label for="review-{{ group.pk }}">Review (optional)</label><textarea id="review-{{ group.pk }}" maxlength="400" name="comment" rows="3" placeholder="How was it playing together?">{{ review.comment|default:"" }}</textarea></div>
+<button class="dark">{% if review %}Update review{% else %}Save review{% endif %}</button></form>
+{% empty %}<div class="panel pad">No other groups joined this match.</div>{% endfor %}
+</div><section class="panel pad"><h2>Reviews for you</h2>
+{% for item in received %}<div class="bottom"><b>{{ item.author.username }} · {{ item.score }}/5 ★</b><p>{{ item.comment }}</p></div>{% empty %}<p>No reviews for this game yet.</p>{% endfor %}
+</section></div>{% endblock %}

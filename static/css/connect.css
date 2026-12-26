@@ -1,0 +1,199 @@
+/* Dense on narrow screens, roomy on wide displays. */
+/* Keep the navigation, banner, results and footer on the same fluid edges. */
+.wrap{width:calc(100% - 2 * clamp(22px,2.35vw,56px))}
+@media(min-width:1051px){
+  main{padding-top:clamp(18px,2.5vh,32px)}
+  .hero{padding-inline:3.2%}
+  .filters{width:calc(100% - 2 * clamp(26px,2.6vw,52px))}
+  .section-title{margin:24px 0 15px}
+}
+/* Keep the first row's price and action in view on shorter desktop windows. */
+@media(min-width:1051px) and (max-height:900px){
+  nav{min-height:68px}
+  .hero{min-height:clamp(198px,27vh,240px);padding-block:25px 54px}
+  .hero .tag{margin-bottom:8px}
+  .hero h1{font-size:clamp(42px,min(4.6vw,7vh),60px)}
+  .hero p{margin-top:11px}
+  .filters{padding-block:12px;margin-top:-36px}
+  .section-title{margin:20px 0 13px}
+  .cards:not(.list-layout) .card{padding-block:18px}
+  .cards:not(.list-layout) h3{margin:13px 0 8px}
+  .cards:not(.list-layout) .strip{margin-top:14px}
+  .cards:not(.list-layout) .bottom{margin-top:12px;padding-top:12px}
+}
+@media(min-width:2200px){
+  .cards:not(.list-layout){grid-template-columns:repeat(auto-fill,minmax(380px,1fr))}
+}
+.page-login main,.page-signup main{width:min(1070px,93%)}
+.stack>*,.two>*,.fields>*,.row>*,.line>*,.card-copy,.auth-field{min-width:0;max-width:100%}
+button,.btn{max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.quick-actions,.pager,.page-size,.page-links,.guest-contact{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.quick-actions{margin-top:16px}.stack>.quick-actions{margin-top:0}
+.quick-actions .btn,.guest-contact .btn,.page-links .btn,.page-size button{font-size:14px;padding:11px 14px}
+.guest-contact{width:100%}
+.inbox,.pager{margin-top:20px}
+.pager{padding:14px 18px;justify-content:space-between}
+.page-size select{width:75px;height:42px;padding:6px 9px}
+.page-size label{margin:0}
+.page-links{font-weight:650;color:var(--muted);font-size:14px}
+.alert-count{background:var(--blue);color:white;margin-left:6px;font-size:11px;font-weight:700;border-radius:16px;line-height:20px;min-width:20px;text-align:center;padding-inline:4px}
+.dot{display:inline-block;background:var(--blue);width:9px;height:9px;border-radius:50%;margin-right:7px}
+.neutral{color:#354563;background:#e4ebf7}
+.balanced{grid-template-columns:repeat(2,minmax(0,1fr))}
+.settings-form,.proof-box,.pay-box{margin-top:20px;border-top:1px solid var(--line);padding-top:20px}
+.payment-qr{display:block;max-width:100%;width:232px;height:auto;margin:14px auto;background:white;border-radius:12px}
+.pay-box .payment-qr{border:1px solid var(--line)}
+#upi-status,#meetup small{display:block;margin-top:8px}
+.proof-box label{margin-top:12px}
+input[type=file]{height:auto;padding:8px;overflow:hidden;font-size:14px}
+input::file-selector-button{cursor:pointer;border:none;padding:9px 11px;border-radius:8px;background:var(--pale);color:var(--deep);font-weight:700}
+.host-score{font-weight:650}
+.match-banner .host-score{color:var(--gold)}
+.rating{border:none;padding:0;min-width:0;margin:0;display:flex;gap:8px;flex-wrap:wrap}
+.rating legend{font-size:14px;font-weight:650;margin:0 0 9px}
+.rating label{position:relative;cursor:pointer;margin:0;flex:1}
+.rating input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.rating span{display:block;background:var(--mist);padding:10px 3px;color:var(--muted);border:1px solid var(--line);border-radius:11px;text-align:center;width:100%}
+.rating input:checked+span{background:#fff1c4;color:#723f06;border-color:#f7b53f}
+.rating input:focus-visible+span{outline:3px solid var(--blue)}
+.review-caption{font-size:14px}
+#publish-form aside{max-height:calc(100vh - 50px);overflow-y:auto}
+@media(min-width:761px) and (max-width:1000px){
+ nav{gap:20px}nav .links{gap:14px}.actions{gap:10px}.actions .btn{padding-inline:11px}
+ .profile summary{max-width:98px;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:860px){
+ .balanced{grid-template-columns:minmax(0,1fr)}
+ .pager{justify-content:center;gap:14px}
+}
+@media(max-width:760px){
+ .wrap,.page-login main,.page-signup main{width:93%}
+ .two{display:flex;flex-direction:column;align-items:stretch}
+ .page-detail .two>div.stack,.page-host .two>div.stack,#publish-form>div.stack{display:contents}
+ .page-detail #game .two>div.stack>section:first-child{order:-4}
+ .page-detail #game .two>aside{order:-2}
+ .page-detail #game .two #meetup{order:-3}
+ .page-host .quick-actions{order:-3}
+ .page-host .two>aside{order:-1}
+ .page-host .two>div.stack>section:first-of-type{order:-2}
+ .page-detail .two>aside.stack{display:contents}
+ .page-detail .two>aside.stack>section:first-child{order:-2}
+ .page-detail #game .two>aside.stack>section.accent:has(#join-form){order:-1}
+ .page-detail #game .two>div.stack>section:last-child{order:-2}
+ .page-detail #game .two>div.stack>p.panel{order:0}
+ .page-detail #game .two>aside.stack>section.accent:has(#leave,#manage){order:-4}
+ #publish-form aside{max-height:none;overflow:visible}
+ main{padding:14px 0 26px}.two,.stack{gap:14px}
+ .hero{min-height:162px}.hero p{margin-top:6px}
+ .match-banner{padding:18px 17px}.match-banner h1{font-size:27px}
+ .section-title{margin:19px 0 13px}
+ .field-wrap input,input,textarea{font-size:16px}
+ .profile div{right:-55px;min-width:185px}
+ .quick-actions{gap:8px}.quick-actions .btn{flex:auto;padding:10px}
+ .page-size{gap:8px}.page-size label{font-size:13px}
+ .line{padding:13px 0}
+ .back{margin-bottom:13px}
+}
+@media(max-width:540px){
+ .pad,.card{padding:17px}
+ .hero{min-height:172px;padding:19px 5% 33px}
+ .hero h1{font-size:clamp(25px,7vw,34px)}
+ .hero .stadium{max-height:92%;width:62%;right:-7%;bottom:10%}
+ .tag{margin-bottom:7px}
+ .filters{width:98%;padding:12px;margin-top:-20px}
+ .filters input,.filters select,.filters button{height:43px;min-width:0}
+ .page-list .card h3{margin:12px 0 8px}
+ .card .strip{margin-top:14px}.card .bottom{padding-top:12px;margin-top:12px}
+ .list-layout .card .bottom{padding:0;margin:0}.list-layout .card .strip{margin-top:0}
+ .list-layout .card h3{margin-top:0}
+ .pager{padding:12px}.page-size select{width:58px}
+ nav .links{gap:21px}nav .links a{font-size:14px}
+ .page-login .auth,.page-signup .auth{border-radius:18px}
+ .page-login .poster,.page-signup .poster{min-height:110px;padding-block:15px}
+ .credentials,.page-signup .credentials{padding-block:21px}
+ .login-form{gap:14px}
+ .view-select button{padding:10px}
+}
+@media(max-width:375px){
+ .filters label{font-size:12px}.filters input,.filters select,.filters button{font-size:12px}
+ .actions{gap:6px}.brand img{height:27px;width:27px}.brand{font-size:18px}
+ .actions .btn{font-size:12px;padding:10px 7px}
+ nav .links{gap:17px}
+ .view-select button{padding:8px}
+ .rating{gap:5px}
+ .page-size{gap:6px}.page-size button{padding:10px}
+ .section-title h2{font-size:19px}
+ .match-banner .soft{min-height:40px}
+ .page-login .credentials,.page-signup .credentials{padding-inline:16px}
+}
+
+/* Keep decisions next to the booking or ledger entry they affect. */
+.action-check{background:white;border:1px solid #d9e2fa;border-radius:15px;padding:15px;box-shadow:0 4px 14px #132c6a08;scroll-margin:12px}
+[data-command="leave"] .action-check{margin-top:16px}
+.action-check p{margin:0 0 13px;font-size:15px;color:var(--ink);line-height:1.5}
+.action-check>div{display:flex;gap:10px;flex-wrap:wrap}
+.action-check button{flex:1 1 128px;padding:12px 10px;font-size:14px}
+.action-check .danger{background:#ba2644;color:white}
+.action-check .danger:hover{background:#a11e37}
+#ledger form:has(.action-check:not([hidden])){flex:1 1 330px}
+@media(prefers-reduced-motion:no-preference){
+  .action-check:not([hidden]){animation:rise .2s var(--ease)}
+}
+
+.forgot-link{justify-self:end;font-size:14px;margin-top:-7px}
+.forgot-link~.full{margin-top:0}
+.recovery-row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:22px}
+.recovery-row p{margin-bottom:0}
+.recovery-row .badge{margin-left:6px}
+.mail-note{display:block;background:#eff4ff;color:#304578;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.55}
+.mail-note strong{display:block;margin-bottom:3px}
+.mail-flow{max-width:1070px;margin-inline:auto}
+.mail-flow .credentials{width:100%;padding-block:34px}
+.mail-flow .login-form{gap:15px;margin-top:20px}
+.mail-flow #id_code{font:650 19px 'DM Sans',sans-serif;letter-spacing:.28em}
+.resend{text-align:center;margin-top:14px}
+.resend button{color:var(--blue)}
+.resend button:disabled{cursor:default}
+@media(max-width:760px){.recovery-row .btn{width:100%}.mail-flow .credentials{padding-block:22px}}
+
+/* Match audience and self-reported player totals */
+.player-mix,.audience{display:flex;align-items:center;gap:8px}
+.player-mix{flex-wrap:wrap;margin-top:12px;line-height:1.35;font-size:14px}
+.audience{display:inline-flex;padding:5px 10px;border-radius:8px;gap:5px;font-weight:700;color:#2145b4;background:#ebf1ff}
+.audience .ico{width:16px;height:16px}
+.audience-WOMEN{color:#6530a8;background:#f2eaff}
+.audience-MEN{color:#086069;background:#ddf6f6}
+.mix-counts{color:#435376;font-weight:600}
+.card .player-mix{font-size:13px;gap:6px 9px;margin-top:10px}
+.card .audience{padding:4px 7px}
+.card .audience .ico{width:14px;height:14px}
+.lineup-box{margin-top:17px;padding:15px 17px;background:var(--mist);border:1px solid var(--line);border-radius:14px}
+.lineup-box .eyebrow{margin-bottom:6px}
+.lineup-box .player-mix{font-size:16px;margin:6px 0}
+.lineup-box small,.lineup-hint,.count-fields small{display:block;line-height:1.48;font-size:14px}
+.edit-lineup{border-top:1px solid var(--line);padding-top:12px}
+.edit-lineup summary{color:var(--blue);font-size:15px;font-weight:700}
+.count-fields{display:grid;gap:10px;margin-top:12px}
+.count-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.count-inputs label{display:block;min-width:0;margin:0}
+.count-inputs input{margin-top:6px}
+.count-inputs input:read-only{opacity:.6;background:#edf1fb;cursor:default}
+.remaining-count.over-count{color:#ad243d}
+@media(min-width:871px){
+ .page-list .filters{grid-template-columns:1fr 1fr .82fr 1.24fr auto}
+ .page-list .filters>div{padding-inline:clamp(10px,1.25vw,22px)}
+}
+@media(min-width:871px) and (max-width:1110px){
+ .page-list .filters input,.page-list .filters select{margin-left:0;width:100%;font-size:14px}
+ .page-list .filters button{padding-inline:14px}
+}
+@media(max-width:870px){
+ .page-list .filters button{grid-column:1/-1}
+ .page-list .filters>div{min-width:0}
+ .page-list .filters select{max-width:100%}
+}
+@media(min-width:1051px) and (max-height:900px){
+ .cards:not(.list-layout) .card{padding-block:15px}
+ .cards:not(.list-layout) .card h3{margin:10px 0 7px}
+ .cards:not(.list-layout) .card .strip{margin-top:11px}
+}

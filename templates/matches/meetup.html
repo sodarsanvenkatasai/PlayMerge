@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Contact & directions{% endblock %}{% block main %}
+<a class="back" href="{% url 'host' match.id %}">← Manage {{ match.venue }}</a>
+<form id="meetup-form" class="panel pad single" method="post" enctype="multipart/form-data">{% csrf_token %}
+{% include "matches/meetup_fields.html" %}
+<button class="dark full">Save contact &amp; directions</button></form>{% endblock %}

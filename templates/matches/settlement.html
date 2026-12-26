@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% load game %}{% block title %}Settlement{% endblock %}
+{% block main %}<a class="back" href="{% url 'detail' match.id %}">← {{ match.venue }}</a>
+<div id="game" data-match="{{ match.id }}" data-version="{{ match.version }}"><section class="match-banner"><h1>Settlement</h1>
+<p>{{ match.confirmed }} players · {{ match.total_paise|rupees }} total · {{ match.state|title }}</p></section><p role="status" id="notice"></p>
+<div class="two"><section class="panel pad" id="ledger"><h2>{% if is_host %}Group contributions{% else %}Your contribution{% endif %}</h2>
+{% for d in dues %}<div class="line"><div><b>{{ d.booking.leader.username }}</b> · {{ d.booking.size }} player{{ d.booking.size|pluralize }}<br>{{ d.amount_paise|rupees }}</div>
+{% if d.booking.is_host %}<span class="badge">Host share</span>{% elif d.paid %}<span class="badge">Received</span>
+{% elif is_host %}<form data-command="receipts" data-confirm="Check that you received {{ d.amount_paise|rupees }} from {{ d.booking.leader.username }} before marking it paid." data-keep="Go back"><input type="hidden" name="booking_id" value="{{ d.booking_id }}"><button class="soft paid">Mark received</button></form>
+{% else %}<span class="badge warm">Pending</span>{% endif %}</div>{% endfor %}</section>
+<aside class="panel pad accent"><div class="eyebrow">OUTSTANDING</div><h2>{{ outstanding|rupees }}</h2>{% if is_host %}
+<p>Confirm only payments you have checked in your bank or UPI app.</p>
+{% if upi_id %}<p>UPI ID <b>{{ upi_id }}</b></p>{% elif match.state == 'LOCKED' %}<a class="btn soft full" href="{% url 'meetup_edit' match.pk %}">Add a UPI ID</a>{% endif %}
+{% elif payment %}
+<div class="pay-box"><h3>Pay with UPI</h3>
+<p>Pay {{ match.host.username }} at <strong id="payee">{{ payment.id }}</strong></p>
+<img class="payment-qr" src="{{ payment.qr }}" alt="UPI QR for {{ payment.due.amount_paise|rupees }} to {{ payment.id }}">
+<p>Scan with your UPI app or use the button on your phone. Check the recipient and amount before approving. If you already paid, wait for the host to confirm.</p>
+<a class="btn dark full" id="upi-pay" href="{{ payment.uri }}">Open UPI app · {{ payment.due.amount_paise|rupees }}</a>
+<button class="btn soft full" type="button" id="copy-upi">Copy UPI ID</button>
+<small role="status" id="upi-status"></small></div>
+{% elif outstanding %}<p>The host hasn’t provided a UPI ID. Arrange payment directly with the host.</p>
+{% else %}<p class="feedback">Your contribution is settled.</p>{% endif %}
+{% if match.state == 'COMPLETED' %}<a class="btn soft full" href="{% url 'reviews' match.pk %}">Rate players &amp; read reviews</a>{% endif %}
+{% if is_host and match.state == "LOCKED" %}{% if now >= match.ends_at %}<form data-command="complete"><button id="finish" class="dark full">Finish match</button></form>
+{% else %}<p>Return after {{ match.ends_at|date:"j M, g:i A" }} IST to finish this match.</p>{% endif %}{% endif %}</aside>
+</div></div>{% endblock %}

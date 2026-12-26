@@ -1,0 +1,65 @@
+{% extends "base.html" %}{% load game %}
+{% block title %}{{ match.venue }}{% endblock %}
+{% block main %}
+<a class="back" href="{% url 'list' %}">← Find a game</a>
+<div id="game" data-match="{{ match.id }}" data-version="{{ match.version }}" data-before="{{ summary.before|yesno:'1,0' }}">
+<section class="match-banner"><div class="row"><h1>{{ match.venue }}</h1><button id="copy" class="soft"><svg class="ico" aria-hidden="true"><use href="#link"/></svg> Copy link</button></div>
+<p class="meta"><svg class="ico"><use href="#pin"/></svg>{{ match.area }}, {{ match.city|cityname }}</p>
+{% if host_score.total %}<p class="host-score">★ {{ host_score.average|floatformat:1 }}/5 host rating · {{ host_score.total }} review{{ host_score.total|pluralize }}</p>{% endif %}</section>
+<p id="notice" role="status"></p>
+<div class="two"><div class="stack">
+<section class="panel pad"><div class="row"><h2>{{ match.starts_at|date:"D, j M Y" }}</h2><span class="badge">{% if match.state == 'OPEN' and not summary.before %}Booking closed{% elif match.state == 'OPEN' and not summary.vacancies %}Full{% else %}{{ match.get_state_display|title }}{% endif %}</span></div>
+<p class="meta"><svg class="ico"><use href="#time"/></svg>{{ match.starts_at|date:"g:i A" }} – {% if match.starts_at|date:"j" != match.ends_at|date:"j" %}{{ match.ends_at|date:"j M" }}, {% endif %}{{ match.ends_at|date:"g:i A" }} IST</p>
+{% if match.hidden %}<p class="feedback">Staff have hidden this listing. New bookings are paused.</p>{% endif %}
+{% if match.state == 'CANCELLED' %}<p>Game cancelled. {{ reason|default:"" }}</p>
+{% else %}
+<div class="lineup-box">
+<div class="eyebrow">WHO’S PLAYING</div>
+{% include "matches/lineup.html" with game=match %}
+<small>Match type set by the host. Counts are shared by confirmed groups and aren’t independently verified.</small>
+</div>
+<div class="strip">{% for i in match|seat_range %}<i {% if i <= match.confirmed %}class="on"{% endif %}></i>{% endfor %}</div>
+<div class="row"><span>{{ match.confirmed }} of {{ match.capacity }} confirmed</span><b id="vacancies">{{ summary.vacancies }} open</b></div>
+<div class="bottom">{% if summary.before %}Join or leave before {{ match.cutoff_at|date:"j M, g:i A" }} IST.{% else %}Bookings are closed for this match.{% endif %}</div>
+{% endif %}</section>
+{% if meeting %}{% include "matches/meeting_card.html" %}
+{% elif summary.before and not match.hidden %}<p class="panel pad">Confirm a booking to message the host and see their directions to the turf.</p>{% endif %}
+{% if match.state != 'CANCELLED' %}
+<section class="panel pad"><h2>Split the cost</h2>
+<div class="line">Turf total <b>{{ match.total_paise|rupees }}</b></div>
+<div class="line">Current average per player <b id="share">{{ match.estimate_paise|rupees }}</b></div>
+<div class="line">Average when full <b>{{ match.full_share_paise|rupees }}</b></div>
+<small>Final group totals depend on the players confirmed at cutoff. Extra paise go to the earliest seats. Pay your host directly.</small></section>{% endif %}
+</div>
+<aside class="stack">
+{% if mine %}<section class="panel pad accent"><div class="eyebrow">{% if host %}YOU ARE HOSTING{% else %}BOOKING CONFIRMED{% endif %}</div>
+<h2>Your group of {{ mine.size }}</h2><p>{% if match.state == 'OPEN' %}Estimated{% else %}Final{% endif %} group share <strong>{{ mine.amount_paise|rupees }}</strong></p>
+{% if summary.before %}<details class="edit-lineup"><summary>Update my group’s lineup</summary>
+<form class="stack" data-command="lineup"><input type="hidden" name="booking_id" value="{{ mine.booking_id }}">
+{% include "matches/count_fields.html" %}
+<button class="soft">Save lineup</button></form></details>{% endif %}
+{% if host %}<a class="btn dark full" id="manage" href="{% url 'host' match.id %}">Manage match</a>
+{% elif summary.before %}<form data-command="leave" data-confirm="Leaving will free up {% if mine.size == 1 %}your spot{% else %}all {{ mine.size }} spots in your booking{% endif %} for other players." data-keep="Keep booking"><input type="hidden" name="booking_id" value="{{ mine.booking_id }}"><button class="danger full" id="leave">Leave match</button></form>{% endif %}
+{% if match.state != "OPEN" %}<a class="btn soft full" href="{% url 'settlement' match.id %}">View settlement</a>{% endif %}
+{% if match.state == "COMPLETED" %}<a id="reviews-link" class="btn dark full" href="{% url 'reviews' match.pk %}">Rate players &amp; read reviews</a>{% endif %}</section>
+{% elif not user.is_authenticated and summary.before %}<section class="panel pad"><h2>Ready to play?</h2><p>Sign in to join or request an invitation.</p><a class="btn dark full" href="{% url 'login' %}?next={{ request.path }}">Sign in to join</a></section>
+{% elif summary.eligible %}
+<section class="panel pad accent">
+{% if interest.status == "INVITED" %}<p class="badge">Invited for {{ interest.size }}</p>{% if interest.size > summary.vacancies %}<p>Your whole group no longer fits. Wait for a spot or choose a smaller group.</p>{% endif %}{% endif %}
+{% if can_join %}<h2>Join this match</h2>
+<form id="join-form" data-command="bookings" data-total="{{ match.total_paise }}" data-count="{{ match.confirmed }}" class="stack">
+<div><label for="party-size">Players including you</label><select name="size" id="party-size">{% for n in sizes %}<option {% if n == interest.size %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+<details class="edit-lineup"><summary>Share group counts (optional)</summary>{% include "matches/count_fields.html" %}</details>
+{% if match.audience != 'ALL' %}<label class="check"><input name="eligibility" type="checkbox" value="1" required> I confirm this booking is for {% if match.audience == 'WOMEN' %}women{% else %}men{% endif %} only.</label>{% endif %}
+<div id="quote" role="status"></div>
+<input type="hidden" name="accepted_cap_paise" value="{{ match.cap_paise }}">
+<label class="check"><input type="checkbox" id="cap" required> I agree to pay the host up to ₹{{ cap_inr }} per player for my group. The estimate can change until cutoff.</label>
+<button id="join" class="dark full">Confirm booking</button></form>
+{% else %}<h2>All spots taken</h2><p>Ask for an invite in case a group leaves.</p>{% endif %}</section>
+<section class="panel pad"><h3>{% if interest %}Request for {{ interest.size }} · {{ interest.status|title }}{% else %}Prefer an invitation?{% endif %}</h3>
+<p>Requests and invites do not hold spots. Check My games for updates.</p>
+{% if interest %}<form data-command="withdraw"><input type="hidden" name="interest_id" value="{{ interest.pk }}"><button class="soft full">Withdraw request</button></form>
+{% else %}<form data-command="interests" class="stack"><div><label for="wanted">Group size</label><select name="size" id="wanted">{% for n in all_sizes %}<option>{{ n }}</option>{% endfor %}</select></div>{% if match.audience != 'ALL' %}<label class="check"><input name="eligibility" type="checkbox" value="1" required> I confirm this booking is for {% if match.audience == 'WOMEN' %}women{% else %}men{% endif %} only.</label>{% endif %}<button id="suggest" class="soft full">Request invite</button></form>{% endif %}</section>
+{% else %}<div class="panel pad"><h2>Booking closed</h2><p>Explore other games nearby.</p><a href="{% url 'list' %}">Find a game →</a></div>{% endif %}
+</aside></div></div>
+{% endblock %}

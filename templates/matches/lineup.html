@@ -1,0 +1,6 @@
+<div class="player-mix" aria-label="Match type and confirmed players">
+  <span class="audience audience-{{ game.audience }}"><svg class="ico" aria-hidden="true"><use href="#people"/></svg>{{ game.get_audience_display }}</span>
+  {% if game.women_total or game.men_total %}
+    <span class="mix-counts">{{ game.women_total }} wom{{ game.women_total|pluralize:"a,e" }}n · {{ game.men_total }} m{{ game.men_total|pluralize:"a,e" }}n{% if game.unreported %} · {{ game.unreported }} not shared{% endif %}</span>
+  {% else %}<span class="mix-counts">Lineup not shared</span>{% endif %}
+</div>

@@ -1,0 +1,155 @@
+/* The SVG's normal pose is the final frame, including without JavaScript. */
+.impact{opacity:0}
+.swash{position:absolute;pointer-events:none;left:2%;width:98%;bottom:-.14em;fill:none;stroke:var(--gold);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.hero em{position:relative}
+.hero .replay{position:absolute;top:14px;right:14px;width:38px;height:38px;padding:0;background:#0c1d698c;color:white;border:1px solid #e7f4ff73;border-radius:50%;z-index:2}
+.replay:hover,.replay:focus-visible{background:#102784;outline-color:white}
+@media(max-width:760px){
+  .hero .replay{top:8px;right:9px;width:34px;height:34px}
+  .replay .ico{width:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+  /* Bounce at 31%, wicket contact at 58%. Local scene coordinates use a 660 x 380 viewBox. */
+  @keyframes delivery{
+    0%{transform:translate(-382px,-128px) scale(.35) rotate(-265deg);animation-timing-function:cubic-bezier(.35,.14,.65,.55)}
+    31%{transform:translate(-95px,85px) scale(.48) rotate(-87deg);animation-timing-function:cubic-bezier(.28,.57,.62,.95)}
+    58%{transform:translate(116px,-45px) scale(.58) rotate(80deg);animation-timing-function:cubic-bezier(.17,.8,.33,1)}
+    100%{transform:translate(0,0) scale(1) rotate(0)}
+  }
+  @keyframes ground{
+    0%{transform:translateX(-300px) scale(.32);opacity:.1}
+    31%{transform:translateX(-67px) scale(.53);opacity:.78}
+    58%{transform:translateX(144px) scale(.65);opacity:.22}
+  }
+  @keyframes timber{
+    from{transform:rotate(var(--rest))}
+    60%{transform:rotate(var(--kick))}
+    to{transform:rotate(0)}
+  }
+  @keyframes bail{
+    from{transform:translate(var(--dx),var(--dy)) rotate(var(--angle)) scale(.84)}
+    64%{transform:translate(0,-15px) rotate(-16deg)}
+    to{transform:none}
+  }
+  @keyframes pop{
+    from{transform:scale(.16);opacity:0}
+    45%{transform:scale(1.22);opacity:1}
+    to{transform:scale(1)}
+  }
+  @keyframes flare{from{transform:scale(.1);opacity:1}to{transform:scale(1.35);opacity:0}}
+  @keyframes spark{from{transform:translateX(8px);opacity:1}to{transform:translateX(var(--distance)) scaleX(.3);opacity:0}}
+  @keyframes trace{from{opacity:0;translate:-90px 40px}to{opacity:1;translate:0 0}}
+  @keyframes scan{0%,100%{transform:rotate(0)}40%{transform:rotate(18deg)}70%{transform:rotate(-7deg)}}
+  @keyframes glimmer{0%,100%{opacity:.65}50%{opacity:1;scale:1.32}}
+  @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  .leather{animation:delivery 1.4s linear;transform-origin:0 0}
+  .shadow{animation:ground 1.4s linear;transform-origin:278px 337px}
+  .stump{transform-box:fill-box;transform-origin:50% 100%;animation:timber .39s .812s var(--ease) backwards}
+  .stump:nth-child(1){--rest:12deg;--kick:-4deg;transform-origin:85% 100%}
+  .stump:nth-child(2){--rest:-5deg;--kick:3deg;transform-origin:25% 100%}
+  .stump:nth-child(3){--rest:-14deg;--kick:5deg;transform-origin:15% 100%}
+  .flying{transform-box:fill-box;transform-origin:center;animation:bail .63s .812s ease-out backwards}
+  .flying:first-child{--dx:-23px;--dy:49px;--angle:31deg}
+  .flying:last-child{--dx:34px;--dy:56px;--angle:-39deg}
+  .burst{transform-box:fill-box;transform-origin:center;animation:pop .47s .812s var(--ease) backwards}
+  .impact{opacity:1}
+  .shock,.flash,.shard{opacity:0;transform-origin:0 0;animation:flare .52s .812s var(--ease)}
+  .flash{animation-duration:.33s}
+  .shard{animation-name:spark;animation-duration:.69s}
+  .streak,.speed{animation:trace .54s .38s var(--ease) backwards}
+  .beam{animation:scan 3.2s ease-in-out;transform-origin:0 0}
+  .shine use,.glints use{transform-box:fill-box;transform-origin:center;animation:glimmer 1.1s ease-in-out 3}
+  .shine use:nth-child(2),.glints use:nth-child(2){animation-delay:.4s}
+  .swash path{stroke-dasharray:1;animation:draw .62s .46s ease-out backwards}
+  .replay:hover .ico{transform:rotate(-55deg)}
+  .match-banner:after{animation:orbit 1.1s var(--ease)}
+  @keyframes orbit{from{translate:80px 30px;rotate:22deg;opacity:.1}}
+  @keyframes capacity{from{scale:.02 1;background:#68defb}65%{scale:1 1.25}to{scale:1}}
+  .strip .on{transform-origin:left;animation:capacity .36s calc(.15s + var(--seat,0) * 28ms) var(--ease) backwards}
+  .rating input:checked+span,.alert-count{animation:pop .32s var(--ease)}
+  .brand:hover img{transform:rotate(-10deg) scale(1.07)}
+  .brand img,.actions .dark span,.round{transition:transform .28s var(--ease),color .25s,background-color .25s}
+  .actions .dark:hover span{transform:rotate(90deg)}
+  .card:is(:hover,:focus-visible) .round{transform:rotate(-32deg) scale(1.12)}
+  .card:focus-visible .round .ico{transform:translateX(2px)}
+  .filters:focus-within{box-shadow:0 8px 29px #132c6a16,0 0 0 3px #486aff24}
+  .filters{transition:box-shadow .3s}
+  .filters>div:focus-within .ico{transform:translateY(-2px) scale(1.14)}
+  .dark:not(:disabled){position:relative;isolation:isolate}
+  .dark:not(:disabled):after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(110deg,transparent 39%,#fff4 50%,transparent 61%) 120% 0/320% 100% no-repeat;
+  }
+  .dark:hover:after,.dark:focus-visible:after{background-position:-20% 0;transition:background-position .65s}
+  @media(hover:hover) and (pointer:fine){
+    .card:before{
+      content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;
+      background:radial-gradient(230px at var(--light-x,80%) var(--light-y,20%),#4872ff15,transparent);
+      transition:opacity .24s
+    }
+    .card:hover:before{opacity:1}
+  }
+  .celebration{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:2}
+  .celebration i{position:absolute;top:50%;width:7px;height:11px;border-radius:2px}
+  #notice.feedback{position:relative}
+}
+/* On wide banners the SVG extends left of its viewBox. Its 380-unit
+   height stays fixed so the ball and wickets keep their proportions. */
+.panorama,.ball-glow,.carry{display:none}
+@media(min-width:1051px){
+  .hero .stadium{
+    width:60%;height:100%;bottom:0;right:0;overflow:hidden;
+    mask-image:linear-gradient(90deg,transparent,#000 18%);
+    --release:-970px;--bounce:-194px;
+  }
+  .hero .compact-stands,.hero .streak,.hero .shadow{display:none}
+  .hero .panorama,.hero .ball-glow{display:inline}
+  .hero .delivery-point{transform:translate(211px,164px)}
+  .hero .leather{transform:scale(1.34)}
+  .hero .shine{transform:translate(-82px,-41px) scale(1.04)}
+  .hero .wickets{transform-origin:462px 165px;transform:scale(1.07)}
+  .hero .burst{scale:1.12;transform-origin:center}
+}
+@media(min-width:1051px) and (prefers-reduced-motion:no-preference){
+  /* 2.25 s. Bounce at 36%, contact at 60%, then follow the deflection. */
+  @keyframes long-delivery{
+    0%{transform:translate(calc(var(--release) - 211px),-107px) scale(.30) rotate(-455deg)}
+    18%{transform:translate(calc((var(--release) + var(--bounce)) / 2 - 211px),-26px) scale(.39) rotate(-274deg)}
+    36%{transform:translate(calc(var(--bounce) - 211px),94px) scale(.49) rotate(-92deg)}
+    48%{transform:translate(calc(var(--bounce) / 2 - 3.5px),2px) scale(.56) rotate(6deg)}
+    60%{transform:translate(204px,-19px) scale(.64) rotate(104deg);animation-timing-function:cubic-bezier(.15,.76,.24,1)}
+    100%{transform:translate(0,0) scale(1.34) rotate(0)}
+  }
+  @keyframes follow{
+    0%{stroke-dashoffset:1;opacity:0}
+    12%{opacity:1}
+    60%{stroke-dashoffset:0;opacity:1}
+    84%,100%{stroke-dashoffset:0;opacity:0}
+  }
+  @keyframes skid{
+    from{transform:scale(.1);opacity:1}
+    to{transform:scale(1.15);opacity:0}
+  }
+  @keyframes ribbons-in{
+    from{opacity:0;transform:translateX(-210px)}
+    40%{opacity:1}
+    to{transform:translateX(0)}
+  }
+  @keyframes cameras{
+    0%,100%{opacity:.36}
+    33%{opacity:.95}
+    72%{opacity:.57}
+  }
+  .hero .leather{animation:long-delivery 2.25s linear}
+  .hero .carry{display:inline}
+  .hero .flight-line{stroke-dasharray:1;opacity:0;animation:follow 2.25s linear}
+  .hero .skip-ring,.hero .skip-spray{opacity:0;animation:skid .52s .81s var(--ease)}
+  .hero .ribbons{animation:ribbons-in .86s 1.31s var(--ease) backwards}
+  .hero .stump,.hero .flying,.hero .burst,.hero .shock,.hero .flash,.hero .shard{animation-delay:1.35s}
+  .hero .shock{animation-duration:.72s}
+  .hero .shard{animation-duration:.84s}
+  .hero .camera-lights{animation:cameras 1.35s 3}
+  .hero .shine{animation:pop .68s 1.7s var(--ease) backwards}
+}
+.hero.reset-delivery .stadium *,.hero.reset-delivery .swash path{animation:none}
+@media(prefers-reduced-motion:reduce){.celebration,.replay{display:none}}

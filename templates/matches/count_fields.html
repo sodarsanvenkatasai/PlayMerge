@@ -1,0 +1,8 @@
+<div class="count-fields" data-audience="{{ match.audience }}" data-size="{{ mine.size }}">
+  <small>Only match totals are public. Include yourself and count only players who agree to share. Leave blank to keep counts private.</small>
+  <div class="count-inputs">
+    <label>Women<input type="number" name="women" inputmode="numeric" min="0" max="30" placeholder="0" value="{{ mine.women|default:'' }}"></label>
+    <label>Men<input type="number" name="men" inputmode="numeric" min="0" max="30" placeholder="0" value="{{ mine.men|default:'' }}"></label>
+  </div>
+  <small role="status" class="remaining-count"></small>
+</div>

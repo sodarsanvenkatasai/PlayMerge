@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Account access{% endblock %}
+{% block main %}
+<section class="auth panel mail-flow">
+  {% include "registration/poster.html" %}
+  <div class="credentials">
+    <div class="eyebrow">{% if step == 'link' or link_mode %}RECOVERY EMAIL{% else %}PASSWORD RESET{% endif %}</div>
+    {% if step == 'forgot' %}
+      <h1>Forgot password?</h1>
+      <p>Enter the email you verified with PlayMerge. We’ll send you a six-digit code.</p>
+    {% elif step == 'link' %}
+      <h1>Verify your email</h1>
+      <p>Confirm your current password to add or replace your recovery email.</p>
+    {% elif step == 'check' %}
+      <h1>Enter your code</h1>
+      {% if link_mode %}<p>Check <strong>{{ address }}</strong> for your verification code.</p>
+      {% else %}<p>If <strong>{{ address }}</strong> is linked to an account, a reset code is on its way.</p>{% endif %}
+      <p>Use the latest code in this browser within 5 minutes. You have up to 5 attempts.</p>
+    {% else %}
+      <h1>Set a new password</h1>
+      <p>Choose a password different from your current one.</p>
+    {% endif %}
+    {% if channel == 'test' and step != 'new' %}
+      <div class="mail-note"><strong>Local test mode</strong>
+      {% if step == 'check' %}Open the latest .log file in <strong>%LOCALAPPDATA%\PlayMerge\TestMail</strong> on this PC. No email goes to your real inbox.
+      {% else %}Use an address ending in @example.test. Run SETUP-GMAIL.cmd to enable real email.{% endif %}</div>
+    {% elif channel == 'off' %}<p class="feedback error">Email delivery is unavailable. Contact the site owner.</p>{% endif %}
+    {% if channel != 'off' or step == 'new' %}
+      <form method="post" class="login-form">{% csrf_token %}
+        {{ form.non_field_errors }}
+        {% if expired %}<p class="feedback error">This code is no longer valid. Request a new one.</p>
+        {% else %}
+        {% for field in form.visible_fields %}{% include "registration/field.html" %}{% endfor %}
+        <button class="dark full" type="submit">{% if step == 'check' %}Verify code{% elif step == 'new' %}Reset password{% else %}Send code{% endif %} <svg class="ico"><use href="#arrow"/></svg></button>
+        {% endif %}
+      </form>
+      {% if step == 'check' %}
+      <form method="post" class="resend">{% csrf_token %}
+        <button class="text" type="submit" name="action" value="resend" data-wait="{{ wait }}">Resend code</button>
+      </form>
+      {% endif %}
+    {% endif %}
+    {% if user.is_authenticated %}<p class="switch"><a href="{% url 'preferences' %}">Back to settings</a></p>
+    {% else %}<p class="switch"><a href="{% url 'login' %}">Back to sign in</a>{% if step == 'check' and not link_mode %} · <a href="{% url 'forgot' %}">Change email</a>{% endif %}</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

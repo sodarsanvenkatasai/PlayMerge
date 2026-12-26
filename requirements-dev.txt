@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional, isolated PostgreSQL regression tests on Windows x64 and Python 3.11
+pgserver==0.1.4; sys_platform == "win32" and python_version == "3.11"

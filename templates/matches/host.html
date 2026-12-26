@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% load game %}{% block title %}Manage match{% endblock %}
+{% block main %}<a class="back" href="{% url 'detail' match.id %}">← Match details</a>
+<div id="game" data-match="{{ match.id }}" data-version="{{ match.version }}"><section class="match-banner"><div class="eyebrow">HOST CONTROLS</div>
+<h1>{{ match.venue }}</h1><p>{{ match.starts_at|date:"j M, g:i A" }} IST · {{ match.state|title }} · {{ match.confirmed }} of {{ match.capacity }} players</p></section>
+<p role="status" id="notice"></p><div class="two"><div class="stack"><div class="quick-actions">
+<a class="btn soft" href="{% url 'detail' match.pk %}">View game</a>{% if meeting %}<a class="btn soft" href="{% url 'meetup_edit' match.pk %}">Edit address, proof &amp; UPI</a>{% endif %}
+{% if match.state == "COMPLETED" %}<a class="btn soft" href="{% url 'reviews' match.pk %}">Rate players</a>{% endif %}</div>
+<section class="panel pad"><h2>Confirmed groups</h2>
+{% if match.state != "CANCELLED" %}{% include "matches/lineup.html" with game=match %}{% endif %}
+{% for b in bookings %}<div class="line"><b>{{ b.leader.username }} {% if b.is_host %}· Host{% endif %}</b>{{ b.size }} player{{ b.size|pluralize }}{% if not b.is_host and meeting %}<a class="btn soft chat-link" href="{% url 'chat' match.id b.pk %}">Messages ({{ b.chat_count }})</a>
+{% if b.contact_phone %}<div class="guest-contact"><a class="btn soft" href="tel:{{ b.contact_phone }}">Call {{ b.contact_phone }}</a>
+{% if b.contact_whatsapp %}<a class="btn soft" href="https://wa.me/{{ b.contact_phone|slice:'1:' }}" rel="noopener noreferrer" target="_blank">WhatsApp ↗</a>{% endif %}</div>{% endif %}{% endif %}</div>{% empty %}<p>No active groups.</p>{% endfor %}</section>
+{% if match.state == "OPEN" and now < match.cutoff_at %}
+<section class="panel pad" id="groups"><h2>Interested players</h2>
+{% for i in interests %}<div class="line">{{ i.leader.username }} · {{ i.size }} player{{ i.size|pluralize }}<span class="badge">{{ i.status|title }}</span></div>{% empty %}<p>Share the match link to get requests.</p>{% endfor %}</section>{% endif %}
+</div>
+<aside class="stack">
+{% if match.state == 'OPEN' %}{% if now < match.cutoff_at %}
+<section class="panel pad accent"><div class="eyebrow">SUGGESTED GROUPS</div><h2>{{ match.vacancies }} available</h2>
+{% if suggestions %}<p>These groups fill the most spots together. An invite still requires a booking.</p>
+<form data-command="invites"><input type="hidden" name="version" value="{{ match.version }}">
+<input type="hidden" name="interest_ids" value="{% for i in suggestions %}{{ i.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">
+{% for i in suggestions %}<div class="line"><b>{{ i.leader.username }}</b>{{ i.size }} player{{ i.size|pluralize }}</div>{% endfor %}
+<button id="invite" class="dark full">Invite suggested groups</button></form>
+{% else %}<p>No new requests fit the available spots.</p>{% endif %}</section>
+<details class="panel pad"><summary>Cancel match</summary><form class="stack" data-command="cancel" data-confirm="This will cancel the match for everyone. You can’t undo it." data-keep="Keep match">
+<label for="reason">Reason shared with booked groups</label><input id="reason" name="reason" required maxlength="200"><button id="cancel" class="danger">Cancel for everyone</button></form></details>
+{% else %}<form class="panel pad" data-command="lock"><p>The cutoff has passed. Freeze contributions now.</p><button class="dark" id="lock">Lock roster</button></form>{% endif %}
+{% elif match.state != "CANCELLED" %}<a class="btn dark" href="{% url 'settlement' match.id %}">View settlement</a>{% endif %}
+{% if meeting %}{% include "matches/meeting_card.html" with host=True %}{% endif %}</aside></div></div>{% endblock %}

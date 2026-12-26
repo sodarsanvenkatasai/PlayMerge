@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Alerts{% endblock %}{% block main %}
+<section class="match-banner row"><h1>Match alerts</h1><a href="{% url 'preferences' %}" class="btn soft">Notification settings</a></section>
+<section class="panel pad inbox"><div class="row"><h2>{{ unread_alerts }} unread</h2>
+{% if unread_alerts %}<form method="post">{% csrf_token %}<button class="soft">Mark all as read</button></form>{% endif %}</div>
+{% for item in items %}<a class="line" href="{% url 'detail' item.match_id %}"><div>{% if not item.seen %}<span class="dot"></span>{% endif %}{{ item.title }}<br><small>{{ item.match.venue }} · {{ item.created_at|date:"j M, g:i A" }} IST</small></div>
+{% if item.delivery == "failed" %}<span class="badge warm">WhatsApp failed</span>{% endif %} →</a>
+{% empty %}<p>Booking and invitation updates will appear here.</p><a href="{% url 'list' %}" class="btn dark">Find a game</a>{% endfor %}
+<div class="row">{% if items.has_previous %}<a class="btn soft" href="?page={{ items.previous_page_number }}">Previous</a>{% endif %}{% if items.has_next %}<a class="btn soft" href="?page={{ items.next_page_number }}">Next</a>{% endif %}</div>
+</section>{% endblock %}

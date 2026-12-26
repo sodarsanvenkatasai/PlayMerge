@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Host a match{% endblock %}{% block main %}
+<a class="back" href="{% url 'list' %}">← Find a game</a><h1>Host a match</h1><p>Use a turf you've already booked. Once published, the time, cost and original group are fixed.</p>
+<form method="post" enctype="multipart/form-data" class="two" id="publish-form">{% csrf_token %}{{ form.request_id }}
+<div class="stack"><section class="panel pad"><h2 class="section-label"><svg class="ico" aria-hidden="true"><use href="#stadium"/></svg> Booking details</h2>{{ form.non_field_errors }}{{ form.request_id.errors }}
+<div class="fields">{% for field in form.visible_fields %}{% if field.name != "women" and field.name != "men" and field.name != "audience" %}<div {% if field.name == "venue" or field.name == "total_inr" %}class="wide"{% endif %}>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div>
+</section>
+<section class="panel pad"><h2 class="section-label"><svg class="ico"><use href="#people"/></svg> Players</h2>
+{{ form.audience.label_tag }}{{ form.audience }}{{ form.audience.errors }}
+<p class="lineup-hint">Choose the match type for everyone, including your group. Players confirm eligibility themselves. This setting is fixed after publishing.</p>
+<div class="count-fields">
+<strong>Your group’s lineup (optional)</strong>
+<small>Only match totals are public. Include yourself and count only players who agree to share. Leave blank to keep counts private.</small>
+<div class="count-inputs"><div>{{ form.women.label_tag }}{{ form.women }}{{ form.women.errors }}</div>
+<div>{{ form.men.label_tag }}{{ form.men }}{{ form.men.errors }}</div></div>
+<small class="remaining-count" role="status"></small></div>
+</section><section class="panel pad" id="meetup-fields">{% include "matches/meetup_fields.html" %}</section></div><aside class="panel pad"><div class="eyebrow">MATCH PREVIEW</div><h2 id="preview-spots">4 spots to fill</h2>
+<p id="preview-cost" role="status">Enter your total to see the share per player.</p>
+<p>Joining and withdrawal close one hour before play. Each group pays you directly. The venue name, area and city are public. Only confirmed group leaders can view your exact address, pin and optional phone.</p>
+<button id="publish" class="dark full">Publish match <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></button></aside></form>{% endblock %}
