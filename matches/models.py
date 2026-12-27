@@ -129,6 +129,7 @@ class Booking(models.Model):
 
 
 class Interest(models.Model):
+    auto_cap = models.PositiveIntegerField(null=True)
     match = models.ForeignKey(Match, on_delete=PROTECT, related_name="interests")
     leader = models.ForeignKey(USER, on_delete=PROTECT)
     size = models.PositiveSmallIntegerField()
@@ -152,6 +153,35 @@ class Interest(models.Model):
 
 
 class Due(models.Model):
+    reference = models.CharField(max_length=40, blank=True)
+    evidence = models.BinaryField(null=True)
+    review = models.CharField(max_length=20, blank=True)
+    note = models.CharField(max_length=240, blank=True)
+    refund = models.CharField(max_length=20, blank=True)
+    refund_ref = models.CharField(max_length=60, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    gateway_link = models.CharField(max_length=60, blank=True)
+    gateway_url = models.URLField(blank=True)
+    gateway_payment = models.CharField(max_length=60, blank=True)
+    gateway_ref = models.CharField(max_length=40, blank=True)
+    checked_at = models.DateTimeField(null=True)
+
+    @property
+    def needs_chat(self):
+        return (
+            self.review == "DISPUTED"
+            or self.refund in {"DUE", "SENT", "PROCESSING", "FAILED"}
+            or (self.booking.match.state != "CANCELLED" and not self.paid)
+            or (
+                self.booking.match.state == "CANCELLED"
+                and self.review in {"SUBMITTED", "REJECTED"}
+            )
+        )
+
+    @property
+    def collectible(self):
+        return not self.paid and self.booking.match.state != "CANCELLED" and not self.refund
+
     booking = models.OneToOneField(Booking, on_delete=PROTECT)
     amount_paise = models.PositiveIntegerField()
     paid = models.BooleanField(default=False)
@@ -196,11 +226,14 @@ class Meetup(models.Model):
     match = models.OneToOneField(Match, on_delete=models.CASCADE, related_name="meetup")
     address = models.CharField(max_length=300)
     map_pin = models.CharField(max_length=2048, blank=True)
-    phone = models.CharField(max_length=13, blank=True)
+    phone = models.CharField(max_length=13)
+    authority_name = models.CharField(max_length=100, blank=True)
+    authority_phone = models.CharField(max_length=13, blank=True)
     whatsapp = models.BooleanField(default=False)
 
 
 class ChatMessage(models.Model):
+    payment_only = models.BooleanField(default=False)
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="chat")
     sender = models.ForeignKey(USER, on_delete=PROTECT)
     text = models.CharField(max_length=500)
@@ -213,6 +246,8 @@ class ChatMessage(models.Model):
 class Proof(models.Model):
     match = models.OneToOneField(Match, on_delete=models.CASCADE, related_name="proof")
     jpeg = models.BinaryField()
+    payment_jpeg = models.BinaryField(null=True)
+    share_payment = models.BooleanField(default=False)
     uploaded_at = models.DateTimeField(auto_now=True)
 
 
@@ -238,6 +273,8 @@ class Review(models.Model):
 class Preferences(models.Model):
     user = models.OneToOneField(USER, on_delete=models.CASCADE, related_name="game_preferences")
     whatsapp_number = models.CharField(max_length=13, blank=True)
+    # Unverified local signup details cannot authorize password recovery.
+    pending_email = models.EmailField(blank=True)
 
 
 class Alert(models.Model):

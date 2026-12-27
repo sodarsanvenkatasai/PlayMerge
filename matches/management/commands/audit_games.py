@@ -19,13 +19,17 @@ class Command(BaseCommand):
                         "booking_id", "amount_paise"
                     )
                 )
+                if m.state == "CANCELLED" and dues:
+                    groups = list(
+                        m.bookings.filter(status="CANCELLED").values_list("id", "size")
+                    )
                 expected = (
                     split(m.total_paise, groups)
-                    if groups and m.state in ("LOCKED", "COMPLETED")
+                    if groups and m.state in ("LOCKED", "COMPLETED", "CANCELLED")
                     else {}
                 )
                 if (
-                    sum(size for _, size in groups) != m.confirmed
+                    sum(size for _, size in roster(m).values_list("id", "size")) != m.confirmed
                     or dues != expected
                     or m.events.count() != m.version
                 ):

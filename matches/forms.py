@@ -7,6 +7,18 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from .models import Match
+from .rules import BOOKING_LEAD, MAX_DURATION, MIN_DURATION
+
+
+def first_start():
+    # The cutoff must be strictly in the future. Pick the next whole minute.
+    return (timezone.localtime() + BOOKING_LEAD).replace(second=0, microsecond=0) + timedelta(
+        minutes=1
+    )
+
+
+def picker_time(value):
+    return value.strftime("%Y-%m-%dT%H:%M")
 
 
 class ScheduleForm(forms.Form):
@@ -48,6 +60,25 @@ class ScheduleForm(forms.Form):
     men = forms.IntegerField(min_value=0, max_value=29, required=False, label="Men")
     request_id = forms.UUIDField(widget=forms.HiddenInput)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        earliest = first_start()
+        self.fields["starts_at"].widget.attrs.update(
+            {
+                "min": picker_time(earliest),
+                "aria-describedby": "start-hint",
+                "data-lead": int(BOOKING_LEAD.total_seconds() // 60),
+            }
+        )
+        self.fields["ends_at"].widget.attrs.update(
+            {
+                "min": picker_time(earliest + MIN_DURATION),
+                "aria-describedby": "end-hint",
+                "data-shortest": int(MIN_DURATION.total_seconds() // 60),
+                "data-longest": int(MAX_DURATION.total_seconds() // 60),
+            }
+        )
+
     def clean_city(self):
         city = slugify(self.cleaned_data["city"])
         if not city:
@@ -61,9 +92,9 @@ class ScheduleForm(forms.Form):
             if name in data:
                 data[name] = data[name] or 0
         start, end = data.get("starts_at"), data.get("ends_at")
-        if start and start <= timezone.now() + timedelta(hours=1):
+        if start and start < first_start():
             self.add_error("starts_at", "Start more than an hour from now.")
-        if start and end and not timedelta(minutes=30) <= end - start <= timedelta(hours=4):
+        if start and end and not MIN_DURATION <= end - start <= MAX_DURATION:
             self.add_error("ends_at", "Select a duration of 30 minutes to 4 hours.")
         if data.get("host_size", 0) >= data.get("capacity", 31):
             self.add_error("host_size", "Leave at least one spot open.")
@@ -71,6 +102,7 @@ class ScheduleForm(forms.Form):
 
 
 class Filters(forms.Form):
+    waitlist = forms.BooleanField(required=False)
     players = forms.ChoiceField(
         required=False,
         choices=[
@@ -91,6 +123,28 @@ class Filters(forms.Form):
         empty_value=1,
         choices=[(i, f"{i} player" + ("s" if i > 1 else "")) for i in range(1, 30)],
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["date"].widget.attrs["min"] = timezone.localdate().isoformat()
+
+    def clean_date(self):
+        day = self.cleaned_data.get("date")
+        if day and day < timezone.localdate():
+            raise forms.ValidationError("Choose today or a later date (IST).")
+        return day
+
+
+def indian_mobile(phone):
+    if not phone:
+        return ""
+    number = re.sub(r"[\s()-]", "", phone)
+    match = re.fullmatch(r"(?:(?:\+?91)|0)?([6-9][0-9]{9})", number)
+    if not match:
+        raise forms.ValidationError(
+            "Enter a 10-digit Indian mobile number, optionally starting with +91."
+        )
+    return "+91" + match[1]
 
 
 class MeetupForm(forms.Form):
@@ -124,8 +178,7 @@ class MeetupForm(forms.Form):
         help_text="In Google Maps, select the turf entrance, then Share → Copy link. Without a pin, Maps searches the address.",
     )
     phone = forms.CharField(
-        label="Host mobile (optional)",
-        required=False,
+        label="Host mobile (required)",
         max_length=24,
         widget=forms.TextInput(
             attrs={
@@ -134,23 +187,35 @@ class MeetupForm(forms.Form):
                 "placeholder": "10-digit Indian mobile number",
             }
         ),
-        help_text="Leave blank for in-app messages only. Use a number you have permission to share.",
+        help_text="Confirmed group leaders can call this number. WhatsApp is optional.",
     )
     whatsapp = forms.BooleanField(
         label="This number also accepts WhatsApp messages", required=False
     )
 
+    authority_name = forms.CharField(
+        max_length=100,
+        label="Box authority name (required)",
+        widget=forms.TextInput(attrs={"placeholder": "Turf manager or booking office"}),
+    )
+    authority_phone = forms.CharField(
+        max_length=24,
+        label="Box authority mobile (required)",
+        widget=forms.TextInput(
+            attrs={
+                "type": "tel",
+                "autocomplete": "off",
+                "placeholder": "10-digit Indian mobile number",
+            }
+        ),
+        help_text="Only share a number the turf has agreed to give to confirmed groups.",
+    )
+
     def clean_phone(self):
-        phone = self.cleaned_data["phone"]
-        if not phone:
-            return ""
-        number = re.sub(r"[\s()-]", "", phone)
-        match = re.fullmatch(r"(?:(?:\+?91)|0)?([6-9][0-9]{9})", number)
-        if not match:
-            raise forms.ValidationError(
-                "Enter a 10-digit Indian mobile number, optionally starting with +91."
-            )
-        return "+91" + match[1]
+        return indian_mobile(self.cleaned_data["phone"])
+
+    def clean_authority_phone(self):
+        return indian_mobile(self.cleaned_data["authority_phone"])
 
     def clean_map_pin(self):
         pin = self.cleaned_data["map_pin"]
@@ -205,12 +270,6 @@ class MeetupForm(forms.Form):
             )
         return pin
 
-    def clean(self):
-        data = super().clean()
-        if data.get("whatsapp") and not data.get("phone"):
-            self.add_error("phone", "Add your mobile number to enable WhatsApp.")
-        return data
-
 
 class ChatForm(forms.Form):
     text = forms.CharField(
@@ -234,21 +293,55 @@ class ContactForm(forms.Form):
 
 class ProofForm(forms.Form):
     proof = forms.FileField(
-        required=False,
-        label="Booking receipt (optional)",
+        label="Booking receipt (required)",
+        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+        error_messages={"required": "Upload the turf booking receipt."},
+    )
+    payment_picture = forms.FileField(
+        label="Payment picture (required)",
+        error_messages={"required": "Upload a picture of your payment to the turf."},
         widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
     )
+    share_payment = forms.BooleanField(
+        required=False, label="Share the payment picture with confirmed group leaders"
+    )
+
+    def __init__(self, *args, existing=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.has_payment = bool(existing and existing["has_payment"])
+        if existing:
+            self.fields["proof"].required = False
+            self.fields["proof"].label = "Replace booking receipt"
+            self.initial["share_payment"] = existing["share_payment"]
+
+        if self.has_payment:
+            self.fields["payment_picture"].required = False
+            self.fields["payment_picture"].label = "Replace payment picture"
+
+    def clean(self):
+        data = super().clean()
+        if data.get("proof") and data["proof"] == data.get("payment_picture"):
+            self.add_error(
+                "payment_picture", "Choose two different images for the receipt and payment."
+            )
+        return data
 
     def clean_proof(self):
+        return self.image(self.cleaned_data["proof"])
+
+    def clean_payment_picture(self):
+        return self.image(self.cleaned_data["payment_picture"])
+
+    @staticmethod
+    def image(upload):
         import io
 
         from PIL import Image, ImageOps
 
-        upload = self.cleaned_data["proof"]
         if not upload:
             return None
         if upload.size > 5 * 1024 * 1024:
-            raise forms.ValidationError("Use an image smaller than 5 MB.")
+            raise forms.ValidationError("Use an image up to 5 MB.")
         try:
             with Image.open(upload, formats=("JPEG", "PNG", "WEBP")) as image:
                 if image.width * image.height > 16000000 or getattr(

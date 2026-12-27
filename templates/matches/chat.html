@@ -1,9 +1,9 @@
 {% extends "base.html" %}{% block title %}Messages · {{ match.venue }}{% endblock %}
 {% block main %}
-<a class="back" href="{% if host %}{% url 'host' match.id %}{% else %}{% url 'detail' match.id %}{% endif %}">← {{ match.venue }}</a>
+<a class="back" href="{% if payment_only %}{% url 'settlement' match.id %}{% elif host %}{% url 'host' match.id %}{% else %}{% url 'detail' match.id %}{% endif %}">← {{ match.venue }}</a>
 <section class="panel pad single" id="conversation">
-<div class="eyebrow">PRIVATE MESSAGES</div><h2>{{ other.username }}</h2>
-<p>Only you and {% if host %}this group leader{% else %}the match host{% endif %} can open this chat. Messages refresh every 5 seconds here.</p>
+<div class="eyebrow">{% if payment_only %}PRIVATE PAYMENT MESSAGES{% else %}PRIVATE MESSAGES{% endif %}</div><h2>{{ other.username }}</h2>
+<p>Only you and {% if host %}this group leader{% else %}the match host{% endif %} can open this chat. {% if payment_only %}Use this thread to resolve your payment. Never share a PIN or OTP.{% else %}Messages update automatically.{% endif %}</p>
 <div class="thread" id="thread" role="log" aria-label="Conversation">
 {% for line in lines %}<div data-id="{{ line.pk }}" class="bubble {% if line.sender_id == user.id %}own{% endif %}">
 <b>{% if line.sender_id == user.id %}You{% else %}{{ line.sender.username }}{% endif %}</b>

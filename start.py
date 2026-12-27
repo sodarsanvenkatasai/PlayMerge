@@ -37,6 +37,7 @@ def main():
     from waitress import create_server
 
     from matches.alerts import deliver
+    from matches.gateway import reconcile
     from matches.models import Match
     from matches.services import close_due
 
@@ -55,9 +56,24 @@ def main():
     ):
         call_command("seed_demo")
     connections.close_all()
+    from config.traffic import MAX_BODY, MAX_HEADER
     from config.wsgi import application
+    from matches.live import launch as live_updates
 
-    server = create_server(application, host=host, port=port, threads=6)
+    live_updates(port)
+    server = create_server(
+        application,
+        host=host,
+        port=port,
+        threads=6,
+        connection_limit=64,
+        backlog=64,
+        channel_timeout=30,
+        cleanup_interval=5,
+        max_request_header_size=MAX_HEADER,
+        max_request_body_size=MAX_BODY,
+        log_socket_errors=False,
+    )
 
     def worker():
         while True:
@@ -65,6 +81,7 @@ def main():
             try:
                 close_due()
                 deliver()
+                reconcile()
             except Exception:  # noqa: BLE001 - log worker failures and retry next cycle
                 traceback.print_exc()
             finally:

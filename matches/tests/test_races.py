@@ -75,3 +75,52 @@ class ParallelBookingTests(TransactionTestCase):
     def test_concurrent_replay(self):
         self.assertEqual(self.race(2, True), [201, 201])
         self.assertEqual(self.match.confirmed, 8)
+
+    def test_two_players_compete_for_last_spot(self):
+        execute(
+            User.objects.create_user("third"),
+            self.match.pk,
+            "bookings",
+            {"size": 3, "accepted_cap_paise": self.match.cap_paise},
+            uuid4(),
+        )
+        self.assertEqual(self.race(1), [201, 409])
+        self.assertEqual(self.match.confirmed, 10)
+
+    def test_same_player_concurrent_different_venues(self):
+        m = self.match
+        other = publish(
+            self.b,
+            {
+                "request_id": uuid4(),
+                "city": "hyd",
+                "venue": "South",
+                "area": "East",
+                "starts_at": m.starts_at,
+                "ends_at": m.ends_at,
+                "host_size": 6,
+                "capacity": 10,
+                "total_inr": Decimal(2000),
+            },
+        )
+        barrier = Barrier(2)
+
+        def book(game):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=8)
+                return execute(
+                    self.a,
+                    game.pk,
+                    "bookings",
+                    {"size": 1, "accepted_cap_paise": game.cap_paise},
+                    uuid4(),
+                )[1]
+            except Problem as exc:
+                return exc.status
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(book, [m, other])), [201, 409])
+        self.assertEqual(self.a.booking_set.count(), 1)

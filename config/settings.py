@@ -36,6 +36,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "config.traffic.TrafficGuard",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -43,6 +44,12 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"traffic_summary": {"()": "config.traffic.GuardLogFilter"}},
+    "loggers": {"django.request": {"filters": ["traffic_summary"], "propagate": True}},
+}
 ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
@@ -127,3 +134,8 @@ PM_SMTP_USER = os.getenv("PM_SMTP_USER", "")
 PM_SMTP_PASSWORD = os.getenv("PM_SMTP_PASSWORD", "")
 PM_SMTP_HOST = os.getenv("PM_SMTP_HOST", "smtp.gmail.com")
 PM_SMTP_PORT = int(os.getenv("PM_SMTP_PORT", "587"))
+
+PM_RZP_KEY = os.getenv("PM_RZP_KEY", "")
+PM_RZP_SECRET = os.getenv("PM_RZP_SECRET", "")
+PM_RZP_HOST = os.getenv("PM_RZP_HOST", "")
+PM_RZP_LIVE = os.getenv("PM_RZP_LIVE") == "1"

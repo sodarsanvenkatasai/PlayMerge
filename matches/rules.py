@@ -1,6 +1,11 @@
 """PlayMerge. Pure, dependency-free rules. All amounts are integer paise."""
 
 from dataclasses import dataclass
+from datetime import timedelta
+
+BOOKING_LEAD = timedelta(hours=1)
+MIN_DURATION = timedelta(minutes=30)
+MAX_DURATION = timedelta(hours=4)
 
 
 def positive(n):

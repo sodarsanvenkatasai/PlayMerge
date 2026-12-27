@@ -197,3 +197,28 @@ input::file-selector-button{cursor:pointer;border:none;padding:9px 11px;border-r
  .cards:not(.list-layout) .card h3{margin:10px 0 7px}
  .cards:not(.list-layout) .card .strip{margin-top:11px}
 }
+.box-authority p{overflow-wrap:anywhere}
+.proof-box .upload-field{margin-top:16px;padding:16px;background:var(--pale);border-radius:14px;min-width:0}
+.proof-box .upload-field>label:first-child{margin-top:0}
+.proof-box .upload-field small{display:block;margin-top:6px}
+.proof-box .upload-field .btn{background:white;margin-top:10px}
+.proof-box .upload-field input[type=file]{max-width:100%;background:white}
+.proof-box .upload-field .check{align-items:flex-start}
+
+.contribution {padding:1.2rem 0;border-top:1px solid #dbe3f7;display:grid;gap:.8rem;overflow-wrap:anywhere}
+.contribution .row,.contribution .quick-actions {flex-wrap:wrap;margin:0;gap:.65rem}
+.contribution details {padding:.8rem 1rem;background:#f3f6ff;border-radius:12px}
+.contribution summary {font-weight:650;color:#1f43b5;cursor:pointer}
+.contribution details label,.contribution details button {display:block;margin-top:.85rem}
+.contribution .stack:has(>input:only-child),.contribution form:not(:has(button,a)) {display:none}
+.contribution > *, .contribution details,.contribution label,.contribution input {min-width:0;max-width:100%}
+.contribution .btn, .contribution button {white-space:normal;text-align:center}
+#ledger h2 {margin-bottom:1rem}
+
+.section-title,.section-title .layout-controls {flex-wrap:wrap}
+.section-title .layout-controls a {white-space:nowrap}
+@media(max-width:600px){.section-title .layout-controls{gap:10px;max-width:100%}.section-title{row-gap:10px}}
+
+.proof-report {margin:12px 0}
+.proof-report summary {color:#2846bf;cursor:pointer;font-weight:600}
+.proof-report form {margin-top:10px}

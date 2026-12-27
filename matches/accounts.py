@@ -12,7 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
-from . import alerts
+from . import alerts, mailbox
 from .forms import ContactForm
 from .models import Alert, Match, Preferences, RecoveryEmail
 
@@ -65,6 +65,7 @@ def settings_page(request):
     pref, _ = Preferences.objects.get_or_create(user=user)
     action = request.POST.get("action")
     available = alerts.ready()
+    mail_channel = mailbox.mode()
     if request.method == "POST":
         from .views import limited
 
@@ -126,6 +127,13 @@ def settings_page(request):
         "registration/preferences.html",
         {
             "shared": shared,
+            "pending_email": pref.pending_email,
+            "mail_channel": mail_channel,
+            "can_verify_pending": bool(pref.pending_email)
+            and (
+                mail_channel == "smtp"
+                or (mail_channel == "test" and pref.pending_email.endswith("@example.test"))
+            ),
             "recovery_address": RecoveryEmail.objects.filter(user=user)
             .values_list("address", flat=True)
             .first(),

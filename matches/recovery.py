@@ -19,7 +19,7 @@ from django.views.decorators.http import require_http_methods
 
 from . import mailbox
 from .accounts import shared_account
-from .models import EmailChallenge, RecoveryEmail
+from .models import EmailChallenge, Preferences, RecoveryEmail
 
 User = get_user_model()
 LIFE = timedelta(minutes=5)
@@ -27,16 +27,18 @@ WAIT = timedelta(seconds=30)
 KEY = "email_challenge"
 
 
-def normalize(value):
+def normalize(value, *, allow_pending=False):
     address = value.strip().lower()
     mode = mailbox.mode()
-    if mode == "off":
+    if mode == "off" and not allow_pending:
         raise forms.ValidationError("Email delivery is unavailable. Contact the site owner.")
-    if mode == "test" and not address.endswith("@example.test"):
+    if mode == "test" and address.endswith("@example.test"):
+        return address
+    if mode == "test" and not allow_pending:
         raise forms.ValidationError(
-            "Gmail is not connected. For a local test, use an address ending in @example.test."
+            "Gmail is not connected. Set up an email sender before requesting a reset code."
         )
-    if mode == "smtp" and address.endswith(".test"):
+    if address.endswith(".test"):
         raise forms.ValidationError("Enter a working email address.")
     return address
 
@@ -47,19 +49,27 @@ class SignupForm(UserCreationForm):
         label="Recovery email (required)",
         error_messages={"required": "Enter your recovery email."},
         max_length=254,
-        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+        widget=forms.EmailInput(
+            attrs={"autocomplete": "email", "placeholder": "yourname@gmail.com"}
+        ),
     )
     field_order = ("username", "recovery_email", "password1", "password2")
 
     def clean_recovery_email(self):
-        return normalize(self.cleaned_data["recovery_email"])
+        return normalize(self.cleaned_data["recovery_email"], allow_pending=True)
 
 
 class EmailForm(forms.Form):
     email = forms.EmailField(
         max_length=254,
         label="Email address",
-        widget=forms.EmailInput(attrs={"autocomplete": "email", "autofocus": True}),
+        widget=forms.EmailInput(
+            attrs={
+                "autocomplete": "email",
+                "autofocus": True,
+                "placeholder": "yourname@gmail.com",
+            }
+        ),
     )
 
     def clean_email(self):
@@ -67,6 +77,9 @@ class EmailForm(forms.Form):
 
 
 class LinkForm(EmailForm):
+    def clean_email(self):
+        return normalize(self.cleaned_data["email"], allow_pending=True)
+
     password = forms.CharField(
         strip=False,
         label="Current password",
@@ -185,6 +198,19 @@ def show(request, step, form, **extra):
 
 
 def begin(request, address, purpose, user=None):
+    if purpose == "link" and mailbox.mode() != "smtp" and not address.endswith("@example.test"):
+        # No local code or verification record for a real inbox without SMTP.
+        request.session.pop(KEY, None)
+        pending = "" if is_linked(user, address) else address
+        Preferences.objects.update_or_create(user=user, defaults={"pending_email": pending})
+        if pending:
+            messages.info(
+                request,
+                "Email saved. You can verify it in Settings when email delivery is connected.",
+            )
+        else:
+            messages.info(request, "This is already your verified recovery email.")
+        return redirect("preferences")
     sent = send_code(request, address, purpose, user)
     if not sent:
         messages.error(
@@ -196,13 +222,7 @@ def begin(request, address, purpose, user=None):
             and request.session[KEY]["purpose"] == purpose
         ):
             return redirect("email_check")
-        return redirect(
-            "preferences"
-            if request.user.is_authenticated
-            else "login"
-            if purpose == "link"
-            else "forgot"
-        )
+        return redirect("preferences" if purpose == "link" else "forgot")
     return redirect("email_check")
 
 
@@ -231,7 +251,15 @@ def link(request):
 
     if shared_account(request.user):
         return redirect("preferences")
-    form = LinkForm(request.POST if request.method == "POST" else None)
+    pending_address = (
+        Preferences.objects.filter(user=request.user)
+        .values_list("pending_email", flat=True)
+        .first()
+    )
+    form = LinkForm(
+        request.POST if request.method == "POST" else None,
+        initial={"email": pending_address or ""},
+    )
     if request.method == "POST":
         if limited(request, "link-email", 8):
             form.add_error(None, "Please wait a minute before trying again.")
@@ -338,6 +366,7 @@ def email_check(request):
                                 "That address is already linked. Choose a different email.",
                             )
                         else:
+                            Preferences.objects.filter(user=user).update(pending_email="")
                             EmailChallenge.objects.filter(user=user).update(attempts=5)
                             request.session.pop(KEY, None)
                             messages.success(

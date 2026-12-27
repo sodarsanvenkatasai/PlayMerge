@@ -39,12 +39,12 @@ Open PowerShell **inside the cricket folder**. The following command changes the
 1. Sign in as captain and open [settlement for match 1](http://127.0.0.1:8765/matches/1/settlement/) or use Manage → View settlement on the selected match. Expect ₹800 outstanding.
 2. Mark one ₹400 contribution received and confirm. Expect ₹400 remaining. Mark the other received. Expect ₹0. No money moves.
 3. Sign in as a confirmed guest in the other window. Only that guest's group should be listed. An unrelated account cannot access the ledger.
-4. Choose Finish match as captain. The match moves to History. Open it again to verify the frozen ledger persists.
+4. The worker automatically closes ended games. If Finish match is still visible the host can also close it immediately. Check My games → History. Open it again to verify the frozen ledger persists.
 5. Run `.\.venv\Scripts\python.exe manage.py audit_games`. Expect all counts, versions and ledgers to agree.
 
 ## 4. Publish your own game and test failures
 
-1. Create an account or sign in as captain. Choose Host a match. Enter Hyderabad, Madhapur, Weekend Oval, tomorrow 18:00 to 20:00 IST, ten total, six already playing, ₹2,000. Publish. Expect four available. Copy the link.
+1. Create an account with a free time slot. Choose Host a match. Enter Hyderabad, Madhapur, Weekend Oval, tomorrow 18:00 to 20:00 IST, ten total, six already playing, ₹2,000. Add the entrance address, host mobile, box authority name and mobile, sample receipt and payment picture as described in section 5. Publish. Expect four available. Copy the link.
 2. Sign in as neha in another browser and open the copied link. Request an invite for three. Check My games and withdraw the request. The seat count stays at six.
 3. For a manual race, use two independent browser profiles signed in as neha and fielder. Select three players on both pages and tick both agreements **before** confirming. Confirm in quick succession. One succeeds. The other sees a conflict or the updated count. Nine seats must be occupied. A final solo player can join. The PostgreSQL test below runs this race more precisely.
 4. Try the host page as the guest by appending `host/` to the match URL. Expect access denied. Return as the host, open Cancel match, enter a reason and confirm. The game leaves search, booked groups can see the reason in History, and no ledger is created.
@@ -54,9 +54,9 @@ Open PowerShell **inside the cricket folder**. The following command changes the
 
 1. Sign in as captain. Choose My games → Hosting → Manage → Edit contact & directions. For an existing demo, the map initially shows only the neighbourhood. New listings require the address.
 2. Enter the full turf address and gate. For a precise entrance, copy the turf pin using Google Maps → Share → Copy link, or paste latitude and longitude. An address without a pin opens a search. Check the destination yourself. The app cannot verify a physical venue.
-3. Use an Indian mobile number you control if you want calls. Tick the WhatsApp option only if that number accepts WhatsApp. Leave both blank to use private messages alone. Save. Use only sample data in shared demo accounts.
+3. Verify that a missing host mobile, receipt or payment picture blocks saving. Enter a sample Indian mobile and attach a harmless JPG, PNG or WebP receipt. Leave WhatsApp unchecked unless the host wants it. Check that either missing box authority field blocks saving. Enter a sample turf manager name and 10-digit Indian mobile number. Add a different sample image as the payment picture. Leave sharing off and save. Only use fictional data in shared demo accounts.
 4. In a private window, sign in as neha. Check that the match page has no private details before joining. Requesting or receiving an invite alone should show no contact details.
-5. Confirm a booking. Go to My games → Playing → the match. Under Contact & directions, verify the map and the address. Call and WhatsApp appear only if configured. Opening a map or WhatsApp leaves the app. No message or call is sent automatically.
+5. Confirm a booking. Go to My games → Playing → the match. Under Contact & directions, verify the map and the address. Check the host call link, box authority contact and booking receipt. The payment picture should be hidden. As host, edit the match and enable payment picture sharing. Save without uploading another receipt. Confirm the guest sees both pictures. Turn sharing off and check that the guest loses access even with the picture URL. Opening a map or WhatsApp leaves the app. No message or call is sent automatically.
 6. Choose Message host and send “Which gate?”. As captain, refresh Manage, then choose Messages next to neha. Reply “Gate 3”. The conversation refreshes every five seconds while open. A different guest cannot read it.
 7. Sign in as neha and leave before cutoff. The message thread and directions should no longer be available to this account. Rejoining creates a new conversation.
 
@@ -83,7 +83,7 @@ npm install --no-save --package-lock=false playwright
 ## 7. Test the new controls
 
 1. On **Find a game**, use **Games per page** at the bottom and press **Apply**. Try 6, 12 and 24. Previous and Next appear only when the filtered results span those pages. Try the card and list views on a narrow screen.
-2. Before locking a sample game, open **My games → Manage → Edit address, proof & UPI** as captain. Use a sample address, a pair of coordinates or a Google Maps link, a fictional UPI ID such as `demo@sample` and a harmless JPG, PNG or WebP under 5 MB and 16 megapixels. Crop out personal information. Save. Never send money to a test ID.
+2. Before locking a sample game, open **My games → Manage → Edit address, proof & UPI** as captain. Use a sample address, host mobile, box authority name and mobile, a pair of coordinates or a Google Maps link, a fictional UPI ID such as `demo@sample` and two sample images for the booking receipt and payment picture. Use JPG, PNG or WebP under 5 MB and 16 megapixels each. Crop out personal information. Save. Never send money to a test ID.
 3. In a separate private window, join the game with a different account. Open **Contact & directions**. Check **View booking proof**, **Open in Google Maps** and **Get directions**. The pin link opens exactly as entered. Directions use coordinates if supplied and otherwise use the address. The proof is supplied by the host and requires manual review.
 4. Select **Share my phone with host**. With a number you control, test the optional WhatsApp link. Avoid sharing private information with demo accounts. The host sees Call and any enabled WhatsApp link under **Confirmed groups**. Withdraw sharing and refresh the host view. A third unconfirmed account cannot view the proof or contact information.
 5. Check **Alerts** after a join or message. Mark the messages read. The unread count should clear. Delivery to WhatsApp is optional and off by default.
@@ -119,12 +119,12 @@ See [Twilio Verify](https://www.twilio.com/docs/verify/api/verification) and [Wh
 **Link an address first**
 
 - Existing player — Sign in with your current password, open Settings → Add recovery email and submit your address and current password. Enter the six-digit code. Change email keeps the previous address until verification succeeds.
-- New player — Leave the recovery email blank and confirm the form blocks signup. Enter a valid address to continue. Verify the code in the same browser. If you skip verification you can finish from Settings later.
+- New player — Leave the recovery email blank and confirm the form blocks signup. Enter a valid address. Confirm signup opens Sign in without sending a code. Sign in and check that My games opens even when the login URL includes a next parameter. Open Settings and choose Verify email to enable password recovery. Enter the code in that same browser.
 - Each address can belong to only one verified player. An account with no verified email cannot be reset by email. If you are already locked out, contact the site owner for help verifying your identity.
 
 **Test without sending real email**
 
-On the local demo without a configured sender use a separate test user with `practice@example.test`. Press Windows + R, enter `%LOCALAPPDATA%\PlayMerge\TestMail` and open the newest .log in Notepad after each send. The messages contain codes. Keep this folder private. Only reserved @example.test addresses work in this mode. Anyone with local access to that mailbox can read test codes. Avoid using a test address on a real account. To change from a test address, sign in with your password after setting up Gmail and use Change email.
+On the local demo without a configured sender use a separate test user with `practice@example.test`. Press Windows + R, enter `%LOCALAPPDATA%\PlayMerge\TestMail` and open the newest .log in Notepad after each send. The messages contain codes. Keep this folder private. Only reserved @example.test addresses receive local test codes. Register with an address such as yourname@gmail.com to test pending signup. Sign in with your username, open Settings and check for Pending verification. No local code is issued for a real address. Connect a sender and choose Verify email in Settings before using that address for password reset. Anyone with local access to that mailbox can read test codes. Avoid using a test address on a real account. To change from a test address, sign in with your password after setting up Gmail and use Change email.
 
 **Exercise the flow**
 
@@ -149,3 +149,34 @@ On the local demo without a configured sender use a separate test user with `pra
 3. Join as a group of two and optionally report one woman and one man with their permission. The totals should become three women, four men and one unshared spot. Use **Update my group’s lineup** to clear both counts. The original totals return with three unshared spots.
 4. Try a women-only or men-only match. Confirm eligibility when requesting an invitation or joining. Counts remain optional. A group can never report more players than it booked.
 5. A game with no reports shows **Lineup not shared**. Never assume that all confirmed players belong to a particular group from the match label alone.
+
+## 11. Traffic protection
+
+From the project folder run `.\.venv\Scripts\python.exe manage.py test matches.tests.test_traffic -v 2`. This uses simulated time, an in-memory gate and Django test clients. It sends no network load.
+
+- With the clock frozen and each admitted slot released immediately, 100,000 read attempts from one address admit 36 and reject 99,964 with 429. The distinct-source test starts fresh, admits 60 and refuses 99,940 with 503. No simulated requests wait in a network queue.
+- A separate test holds the first five slots during 12 simultaneous attempts. Seven receive 503. The guard releases slots even on exceptions. Rejected booking and receipt requests must not access the database.
+- To test real row locking on a temporary PostgreSQL database, run `.\.venv\Scripts\python.exe scripts\check_postgres.py` with the optional test dependencies. Two players compete for the tenth place. One booking succeeds with 201 and the other gets 409. The confirmed total must stay at ten.
+
+See [traffic controls and capacity](docs/02-Operations.md#4-traffic-controls-and-capacity). These are correctness tests. They cannot predict network throughput, latency or protection from a large distributed attack.
+
+## 12. Settlement and refunds
+
+Use fictional data in a disposable database. The Chrome walkthrough uses a temporary database. Never send a real transfer during a demo.
+
+1. Open **Find a game** and choose four players. Check both size selectors after opening a result. Host the same time in another tab or join a second match that overlaps. The second commitment must fail. An adjacent slot may start at the exact end.
+2. Choose **Waitlists** to see games where your group cannot fit yet. Choose your size and accept automatic booking with the displayed price cap. Have a guest leave before cutoff. Eligible groups are considered in request order and must fit together. An ordinary invitation request remains unbooked.
+3. Try the same image twice when hosting or replacing one file. Expect an error. Different images still need a human check. A confirmed guest can report suspect proof from **Contact & directions**. Staff can review the report event in Django admin.
+4. After cutoff open **View settlement**. A guest can submit a transaction reference and a redacted screenshot. The host can request a correction or confirm receipt. Test **Undo receipt** for a mistaken manual confirmation. Check another guest cannot see the screenshot.
+5. Open **My games → History** after the end. Verify reviews work and the old receipt and directions have closed. An unsettled guest can still message the host privately from settlement. This new thread does not include the earlier match chat. A host who omitted their UPI ID can add it there once.
+6. For a direct payment dispute, the player reports the issue and the host can approve a full refund. The host must actually send the money back, enter a reference and let the player confirm the credit. A correction request moves no money. After cutoff but before play ends, **Manage → Emergency cancellation** cancels play, waives unpaid balances and starts refunds for paid groups.
+7. Use **My games → History → cancelled match → Payments & refunds** to track the result. A direct transfer already made but not acknowledged can still be submitted for review. A provider refund marked failed needs operator review.
+
+### Optional provider checks
+
+Direct UPI remains available by default. The optional Razorpay adapter is for one designated host who owns the merchant account. Never assign someone else's host ID or share credentials. Seeded demo games are excluded. Provider charges may apply.
+
+- For a dedicated non-production database, set environment variables PM_RZP_HOST to the numeric host user ID, PM_RZP_KEY to that merchant's test key ID and PM_RZP_SECRET to its test secret. Restart PlayMerge. Use a new non-demo match and confirm **Razorpay test mode** appears. Keep secrets out of source and screenshots.
+- A player requests a link from settlement. The worker creates or looks up the link and checks for one matching captured INR payment. The UI updates after worker reconciliation. Test a cancellation and verify the payment and full refund independently in the provider test dashboard. API tests use mock responses and cannot validate merchant activation.
+- Live keys require production settings and explicit PM_RZP_LIVE=1. Use a separate database for test payments. In production schedule manage.py lock_due regularly. Keep merchant credentials stable while payments or refunds are pending. A timeout or mismatched amount must not be treated as success. Review pending cases in the merchant dashboard before retrying.
+- See [Razorpay Payment Links](https://razorpay.com/docs/api/payments/payment-links) and [normal refunds](https://razorpay.com/docs/api/refunds/create-normal). See sections 8 and 9 above for WhatsApp and Gmail setup.

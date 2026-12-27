@@ -6,8 +6,11 @@
 <section class="panel pad recovery-row">
   <div><div class="eyebrow">ACCOUNT SECURITY</div><h2>Recovery email</h2>
   {% if recovery_address %}<p>{{ recovery_address }} <span class="badge">Verified</span></p>
-  {% else %}<p>Verify your email now so you can reset a forgotten password.</p>{% endif %}</div>
-  <a class="btn dark" href="{% url 'link_email' %}">{% if recovery_address %}Change email{% else %}Add recovery email{% endif %}</a>
+  {% elif not pending_email %}<p>Verify your email so you can reset a forgotten password.</p>{% endif %}
+  {% if pending_email %}<p>{{ pending_email }} <span class="badge warm">Pending verification</span></p>
+  {% if mail_channel == 'test' and not can_verify_pending %}<small>Run SETUP-GMAIL.cmd in the cricket folder, then refresh this page to verify your address.</small>
+  {% else %}<small>Verify this address before using it for password recovery.</small>{% endif %}{% endif %}</div>
+  <a class="btn dark" href="{% url 'link_email' %}">{% if can_verify_pending %}Verify email{% elif pending_email or recovery_address %}Change email{% else %}Add recovery email{% endif %}</a>
 </section>
 {% endif %}
 <div class="two balanced">

@@ -57,6 +57,12 @@ class Command(BaseCommand):
             start = (timezone.localtime() + timedelta(days=day)).replace(
                 hour=hour, minute=0, second=0, microsecond=0
             )
+            while captain.booking_set.filter(
+                status="CONFIRMED",
+                match__starts_at__lt=start + timedelta(hours=2),
+                match__ends_at__gt=start,
+            ).exists():
+                start += timedelta(days=7)
             # Fictional groups on freshly seeded games only.
             audience, women, men = {
                 "Madhapur Turf": ("ALL", 2, 3),

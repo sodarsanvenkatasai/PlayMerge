@@ -1,26 +1,72 @@
 {% extends "base.html" %}{% load game %}{% block title %}Settlement{% endblock %}
 {% block main %}<a class="back" href="{% url 'detail' match.id %}">← {{ match.venue }}</a>
 <div id="game" data-match="{{ match.id }}" data-version="{{ match.version }}"><section class="match-banner"><h1>Settlement</h1>
-<p>{{ match.confirmed }} players · {{ match.total_paise|rupees }} total · {{ match.state|title }}</p></section><p role="status" id="notice"></p>
+<p>{{ match.venue }} · {{ match.state|title }} · {{ match.total_paise|rupees }} turf total</p></section><p role="status" id="notice"></p>
 <div class="two"><section class="panel pad" id="ledger"><h2>{% if is_host %}Group contributions{% else %}Your contribution{% endif %}</h2>
-{% for d in dues %}<div class="line"><div><b>{{ d.booking.leader.username }}</b> · {{ d.booking.size }} player{{ d.booking.size|pluralize }}<br>{{ d.amount_paise|rupees }}</div>
-{% if d.booking.is_host %}<span class="badge">Host share</span>{% elif d.paid %}<span class="badge">Received</span>
-{% elif is_host %}<form data-command="receipts" data-confirm="Check that you received {{ d.amount_paise|rupees }} from {{ d.booking.leader.username }} before marking it paid." data-keep="Go back"><input type="hidden" name="booking_id" value="{{ d.booking_id }}"><button class="soft paid">Mark received</button></form>
-{% else %}<span class="badge warm">Pending</span>{% endif %}</div>{% endfor %}</section>
-<aside class="panel pad accent"><div class="eyebrow">OUTSTANDING</div><h2>{{ outstanding|rupees }}</h2>{% if is_host %}
-<p>Confirm only payments you have checked in your bank or UPI app.</p>
-{% if upi_id %}<p>UPI ID <b>{{ upi_id }}</b></p>{% elif match.state == 'LOCKED' %}<a class="btn soft full" href="{% url 'meetup_edit' match.pk %}">Add a UPI ID</a>{% endif %}
+{% for d in dues %}
+<div class="contribution">
+<div class="row"><b>{{ d.booking.leader.username }} · {{ d.booking.size }} player{{ d.booking.size|pluralize }}</b><strong>{{ d.amount_paise|rupees }}</strong></div>
+{% if d.booking.is_host %}<span class="badge">Host share</span>{% else %}
+{% url 'payment_action' match.id d.booking_id as action_url %}
+<div class="quick-actions">
+{% if d.refund %}<span class="badge warm">Refund · {{ d.refund|title }}</span>
+{% elif d.paid %}<span class="badge">Received{% if d.gateway_payment %} via provider{% endif %}</span>
+{% elif match.state == 'CANCELLED' %}<span class="badge">Nothing to pay</span>
+{% elif not d.review %}<span class="badge warm">Pending</span>{% endif %}
+{% if d.review and d.review != "ACCEPTED" and d.review != "CLOSED" %}<span class="badge warm">{{ d.review|title }}</span>{% endif %}
+{% if d.needs_chat %}<a class="btn soft" href="{% url 'payment_chat' match.id d.booking_id %}">Message {% if is_host %}player{% else %}host{% endif %} about payment</a>{% endif %}
+</div>
+{% if d.reference %}<small>Transaction reference · {{ d.reference }}</small>{% endif %}
+{% if d.has_evidence %}<a href="{% url 'evidence' match.id d.booking_id %}" target="_blank" rel="noopener noreferrer">View player screenshot ↗</a>{% endif %}
+{% if d.note %}<p>{{ d.note }}</p>{% endif %}
+{% if d.refund_ref %}<small>Refund reference · {{ d.refund_ref }}</small>{% endif %}
+{% if is_host and not d.gateway_ref and not d.paid %}
+{% if match.state != 'CANCELLED' or d.review %}
+<form data-command="receipts" data-confirm="Check that you received {{ d.amount_paise|rupees }} from {{ d.booking.leader.username }} before marking it paid." data-keep="Go back"><input type="hidden" name="booking_id" value="{{ d.booking_id }}"><input type="hidden" name="expected_revision" value="{{ d.revision }}"><button class="soft paid">Mark received</button></form>
+{% endif %}{% endif %}
+<form method="post" action="{{ action_url }}" enctype="multipart/form-data" class="stack">
+{% csrf_token %}<input type="hidden" name="revision" value="{{ d.revision }}">
+{% if is_host %}
+{% if d.review == "SUBMITTED" %}<details><summary>Request a correction</summary>
+<label>What needs checking?<input name="note" maxlength="240"></label>
+<p>This sends the reason to the player. It does not return money.</p><button class="soft" name="action" value="reject">Request correction</button></details>{% endif %}
+{% if d.paid and not d.gateway_ref and not d.refund %}
+<details><summary>Marked received by mistake?</summary><p>This reopens the balance without moving money.</p><button class="soft" name="action" value="undo">Undo receipt</button></details>{% endif %}
+{% if d.paid and d.review == "DISPUTED" and not d.refund %}<details><summary>Approve refund</summary><p>{% if d.gateway_ref %}This authorises a full provider refund.{% else %}You must return the money directly and record the reference here.{% endif %}</p><button name="action" value="refund" class="danger">Approve full refund of {{ d.amount_paise|rupees }}</button></details>{% endif %}
+{% if d.refund == "DUE" and not d.gateway_ref %}<p>Return {{ d.amount_paise|rupees }} to the original payer in your banking app first.</p><label>Refund reference<input name="reference" maxlength="40"></label><button name="action" value="sent" class="soft">Record refund sent</button>{% endif %}
+{% if d.refund == "FAILED" %}<p>Refund failed. Review this payment in your provider dashboard.</p>{% endif %}
+{% else %}
+{% if d.refund == "SENT" %}<p>Check your bank before confirming the credit.</p><button class="dark" name="action" value="received">I received my refund</button>{% endif %}
+{% if not d.paid and not d.refund %}
+{% if d.gateway_ref %}
+{% if d.gateway_url and match.state != 'CANCELLED' %}<a href="{{ d.gateway_url }}" target="_blank" rel="noopener noreferrer" class="btn dark">Open secure checkout ↗</a>{% endif %}
+<p>Checking with the payment provider. If already paid, wait for confirmation.</p>
+{% elif not d.review or d.review == 'REJECTED' %}
+{% if gateway and d.collectible and not d.review %}<button class="dark" name="action" value="checkout">Create secure payment link</button>{% endif %}
+<details><summary>Already paid directly? Upload proof</summary>
+<p>Only you and the host can see this. Hide personal and bank details. JPG, PNG or WebP up to 5 MB.</p>
+<label>Transaction reference<input name="reference" maxlength="40"></label><label>Payment screenshot<input name="evidence" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="soft" name="action" value="submit">Submit for review</button></details>
+{% endif %}{% endif %}
+{% if d.review == "DISPUTED" %}<button class="soft" name="action" value="resolve">Close my dispute</button>
+{% elif d.refund != "REFUNDED" %}{% if d.review or d.paid or d.gateway_ref %}<details><summary>Report a payment problem</summary><label>Reason<input name="note" maxlength="240"></label><button class="soft" name="action" value="dispute">Open dispute</button></details>{% endif %}{% endif %}
+{% endif %}
+</form>{% endif %}</div>
+{% endfor %}</section>
+<aside class="panel pad accent"><div class="eyebrow">OUTSTANDING</div><h2>{{ outstanding|rupees }}</h2>
+{% if gateway == "test" %}<p class="feedback">Razorpay test mode · Simulated payments only</p>{% endif %}
+{% if match.state == "CANCELLED" %}<p>No further payment is due. Use the refund status and reference to track money already paid.</p>
+{% elif is_host %}
+<p>Check your bank or UPI app before confirming a direct payment.</p>
+{% if gateway %}<p>Gateway payments update automatically.</p>{% elif upi_id %}<p>UPI ID <b>{{ upi_id }}</b></p>{% elif outstanding %}
+<form class="stack" method="post" action="{% url 'add_upi' match.id %}">{% csrf_token %}<label>Host UPI ID<input required name="upi_id" maxlength="100" placeholder="name@bank"></label><small>Check carefully. You cannot replace this ID after saving.</small><button class="soft full">Add a UPI ID</button></form>{% endif %}
 {% elif payment %}
-<div class="pay-box"><h3>Pay with UPI</h3>
-<p>Pay {{ match.host.username }} at <strong id="payee">{{ payment.id }}</strong></p>
+<div class="pay-box"><h3>Pay with UPI</h3><p>Pay {{ match.host.username }} at <strong id="payee">{{ payment.id }}</strong></p>
 <img class="payment-qr" src="{{ payment.qr }}" alt="UPI QR for {{ payment.due.amount_paise|rupees }} to {{ payment.id }}">
-<p>Scan with your UPI app or use the button on your phone. Check the recipient and amount before approving. If you already paid, wait for the host to confirm.</p>
+<p>Check the recipient and amount. If you already paid, submit proof and wait for confirmation.</p>
 <a class="btn dark full" id="upi-pay" href="{{ payment.uri }}">Open UPI app · {{ payment.due.amount_paise|rupees }}</a>
-<button class="btn soft full" type="button" id="copy-upi">Copy UPI ID</button>
-<small role="status" id="upi-status"></small></div>
-{% elif outstanding %}<p>The host hasn’t provided a UPI ID. Arrange payment directly with the host.</p>
-{% else %}<p class="feedback">Your contribution is settled.</p>{% endif %}
-{% if match.state == 'COMPLETED' %}<a class="btn soft full" href="{% url 'reviews' match.pk %}">Rate players &amp; read reviews</a>{% endif %}
-{% if is_host and match.state == "LOCKED" %}{% if now >= match.ends_at %}<form data-command="complete"><button id="finish" class="dark full">Finish match</button></form>
-{% else %}<p>Return after {{ match.ends_at|date:"j M, g:i A" }} IST to finish this match.</p>{% endif %}{% endif %}</aside>
-</div></div>{% endblock %}
+<button class="btn soft full" type="button" id="copy-upi">Copy UPI ID</button><small role="status" id="upi-status"></small></div>
+{% elif outstanding %}<p>{% if gateway %}Use secure checkout. Check for updates before trying again.{% else %}Message the host about payment. If you already paid, do not pay again.{% endif %}</p>
+{% else %}<p class="feedback">No further contribution due.</p>{% endif %}
+{% if match.state == "COMPLETED" %}<a class="btn soft full" href="{% url 'reviews' match.pk %}">Rate players &amp; read reviews</a>{% endif %}
+{% if is_host and match.state == "LOCKED" %}{% if now >= match.ends_at %}<form data-command="complete"><button id="finish" class="dark full">Finish match</button></form>{% else %}<p>The game closes automatically after {{ match.ends_at|date:"j M, g:i A" }} IST. Payments stay available.</p>{% endif %}{% endif %}
+</aside></div></div>{% endblock %}

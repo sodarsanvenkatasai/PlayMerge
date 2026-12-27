@@ -12,6 +12,17 @@ from matches.models import Booking, Command, Due, Match
 from matches.services import close_due, execute, publish
 
 
+def sample_image(colour="blue"):
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 40), colour).save(buf, "PNG")
+    return SimpleUploadedFile("practice.png", buf.getvalue(), content_type="image/png")
+
+
 @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class PlayMergeTests(TestCase):
     def setUp(self):
@@ -57,9 +68,7 @@ class PlayMergeTests(TestCase):
             "password1": "SaferExample$1",
             "password2": "SaferExample$1",
         }
-        self.assertRedirects(
-            self.client.post("/accounts/signup/", data), "/accounts/verify-email/"
-        )
+        self.assertRedirects(self.client.post("/accounts/signup/", data), "/accounts/login/")
         self.assertRedirects(
             self.client.post(
                 "/accounts/login/",
@@ -88,15 +97,53 @@ class PlayMergeTests(TestCase):
         self.assertEqual(self.client.get(self.api).json()["cap_paise"], 33334)
         self.assertEqual(self.client.get(self.api + "suggestions/").status_code, 401)
 
+    def test_ist_calendar_limits_and_midnight(self):
+        self.client.force_login(self.host)
+        now = timezone.localtime().replace(hour=22, minute=59, second=45, microsecond=0)
+        tomorrow = (now + timedelta(days=1)).date()
+        with patch("django.utils.timezone.now", return_value=now):
+            page = self.client.get("/matches/new/")
+            self.assertContains(page, f'min="{tomorrow}T00:00"')
+            self.assertContains(page, f'min="{tomorrow}T00:30"')
+            self.assertContains(self.client.get("/matches/"), f'min="{now.date()}"')
+            self.assertContains(
+                self.client.get("/matches/", {"date": now.date() - timedelta(days=1)}),
+                "Choose today or a later date",
+            )
+
+    def test_strict_start_and_duration_boundaries(self):
+        from matches.forms import ScheduleForm
+
+        now = self.start - timedelta(hours=1)
+        with patch("django.utils.timezone.now", return_value=now):
+            self.assertIn("starts_at", ScheduleForm(self.args).errors)
+            start = self.start + timedelta(minutes=1)
+            for minutes in (29, 30, 240, 241):
+                data = dict(
+                    self.args, starts_at=start, ends_at=start + timedelta(minutes=minutes)
+                )
+                self.assertEqual(ScheduleForm(data).is_valid(), minutes in (30, 240))
+
+    def test_expired_publication_rolls_back(self):
+        from matches.services import Problem
+
+        with patch("django.utils.timezone.now", return_value=self.m.cutoff_at):
+            with self.assertRaises(Problem):
+                publish(self.host, dict(self.args, request_id=uuid4()))
+        self.assertEqual(Match.objects.count(), 1)
+
     def test_schedule_validation_and_replay(self):
         self.client.force_login(self.host)
         form = dict(
             self.args,
             request_id=str(uuid4()),
-            starts_at=self.start.strftime("%Y-%m-%dT18:00"),
-            ends_at=self.start.strftime("%Y-%m-%dT20:00"),
+            starts_at=self.start.strftime("%Y-%m-%dT20:00"),
+            ends_at=self.start.strftime("%Y-%m-%dT22:00"),
             total_inr="2000.01",
             address="Test Block, Gate 1",
+            authority_name="Example office",
+            authority_phone="9123456789",
+            phone="9876543210",
         )
         for overrides in (
             {"host_size": 10},
@@ -106,13 +153,34 @@ class PlayMergeTests(TestCase):
             {"capacity": 31},
         ):
             self.assertContains(
-                self.client.post("/matches/new/", dict(form, **overrides)), "errorlist"
+                self.client.post(
+                    "/matches/new/",
+                    dict(
+                        form,
+                        proof=sample_image(),
+                        payment_picture=sample_image("red"),
+                        **overrides,
+                    ),
+                ),
+                "errorlist",
             )
         for _ in range(2):
-            self.assertEqual(self.client.post("/matches/new/", form).status_code, 303)
+            self.assertEqual(
+                self.client.post(
+                    "/matches/new/",
+                    dict(form, proof=sample_image(), payment_picture=sample_image("red")),
+                ).status_code,
+                303,
+            )
         self.assertEqual(Match.objects.count(), 2)
         self.assertContains(
-            self.client.post("/matches/new/", dict(form, capacity=11)), "already used"
+            self.client.post(
+                "/matches/new/",
+                dict(
+                    form, capacity=11, proof=sample_image(), payment_picture=sample_image("red")
+                ),
+            ),
+            "already used",
         )
 
     def test_ownership_and_duplicate(self):
@@ -258,8 +326,12 @@ class PlayMergeTests(TestCase):
             self.url + "host/meetup/",
             {
                 "phone": "+91 98765 43210",
+                "proof": sample_image(),
+                "payment_picture": sample_image("red"),
                 "whatsapp": "on",
                 "address": "Private gate 27, West Road",
+                "authority_name": "Example office",
+                "authority_phone": "9123456789",
                 "map_pin": "17.445, 78.391",
             },
         )
@@ -303,7 +375,12 @@ class PlayMergeTests(TestCase):
     def test_map_validation_and_opt_in(self):
         self.client.force_login(self.host)
         url = self.url + "host/meetup/"
-        fields = {"address": "Private Gate A & B", "phone": "9876543210"}
+        fields = {
+            "address": "Private Gate A & B",
+            "authority_name": "Example office",
+            "authority_phone": "9123456789",
+            "phone": "9876543210",
+        }
         for extra in [
             {"map_pin": "https://www.google.com.invalid/maps/x"},
             {"map_pin": "https://maps.app.goo.gl@invalid.example/foo"},
@@ -312,8 +389,24 @@ class PlayMergeTests(TestCase):
             {"phone": "555"},
             {"whatsapp": "on", "phone": ""},
         ]:
-            self.assertContains(self.client.post(url, {**fields, **extra}), "errorlist")
-        self.assertRedirects(self.client.post(url, fields), self.url + "host/")
+            self.assertContains(
+                self.client.post(
+                    url,
+                    {
+                        **fields,
+                        **extra,
+                        "proof": sample_image(),
+                        "payment_picture": sample_image("red"),
+                    },
+                ),
+                "errorlist",
+            )
+        self.assertRedirects(
+            self.client.post(
+                url, dict(fields, proof=sample_image(), payment_picture=sample_image("red"))
+            ),
+            self.url + "host/",
+        )
         page = self.client.get(self.url)
         self.assertContains(page, "Private+Gate+A+%26+B")
         self.assertNotContains(page, "wa.me/")
@@ -322,6 +415,10 @@ class PlayMergeTests(TestCase):
                 url,
                 {
                     "address": "Door 1, new entrance",
+                    "authority_name": "Example office",
+                    "authority_phone": "9123456789",
+                    "proof_version": self.client.get(url).context["proof_version"],
+                    "phone": "9876543210",
                     "map_pin": "https://maps.app.goo.gl/TestLink123",
                 },
             ),
@@ -329,7 +426,9 @@ class PlayMergeTests(TestCase):
         )
         page = self.client.get(self.url)
         self.assertContains(page, "https://maps.app.goo.gl/TestLink123")
-        self.assertNotContains(page, "tel:")
+        self.assertNotContains(page, "tel:+919876543210")
+        self.assertContains(page, "tel:+919123456789")
+        self.assertNotContains(page, "wa.me/")
 
     def test_private_message_threads(self):
         one = self.book(self.a, 1)["booking_id"]
@@ -358,8 +457,11 @@ class PlayMergeTests(TestCase):
         url = self.url + f"chat/{booking}/"
         with patch("matches.services.timezone.now", return_value=self.m.ends_at):
             self.assertEqual(close_due(), 1)
-            self.assertContains(self.client.get(self.url), "Private gate 27")
-            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertNotContains(self.client.get(self.url), "Private gate 27")
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(
+                self.client.get(self.url + f"settlement/{booking}/chat/").status_code, 200
+            )
             self.send(self.host, "complete")
         self.client.force_login(self.a)
         self.assertNotContains(self.client.get(self.url), "Private gate 27")
@@ -378,6 +480,9 @@ class PlayMergeTests(TestCase):
         photo = self.url + "proof/"
         opts = {
             "address": "The park, west entrance",
+            "authority_name": "Example office",
+            "authority_phone": "9123456789",
+            "phone": "9876543210",
             "map_pin": "17.445,78.391",
             "upi_id": "test@bank",
         }
@@ -388,7 +493,12 @@ class PlayMergeTests(TestCase):
         Image.new("RGB", (60, 40)).save(b, "PNG")
         self.assertRedirects(
             self.client.post(
-                url, {**opts, "proof": SimpleUploadedFile("test.png", b.getvalue())}
+                url,
+                {
+                    **opts,
+                    "proof": SimpleUploadedFile("test.png", b.getvalue()),
+                    "payment_picture": sample_image("red"),
+                },
             ),
             self.url + "host/",
         )
@@ -414,15 +524,190 @@ class PlayMergeTests(TestCase):
         self.send(self.a, "leave", booking_id=row["booking_id"])
         self.assertEqual(self.client.get(photo).status_code, 404)
         self.client.force_login(self.host)
-        self.client.post(url, {**opts, "delete_proof": 1})
-        self.assertFalse(Proof.objects.exists())
+        self.client.post(
+            url,
+            {
+                **opts,
+                "delete_proof": 1,
+                "proof_version": self.client.get(url).context["proof_version"],
+            },
+        )
+        self.assertTrue(Proof.objects.exists())
+
+    def test_required_box_authority_on_publish_and_edit(self):
+        from matches.models import Meetup
+
+        self.client.force_login(self.host)
+        data = dict(
+            self.args,
+            request_id=str(uuid4()),
+            starts_at=self.start.strftime("%Y-%m-%dT20:00"),
+            ends_at=self.start.strftime("%Y-%m-%dT22:00"),
+            address="Example Park, gate 3",
+            phone="9876543210",
+            authority_name="Example office",
+            authority_phone="9123456789",
+        )
+        for url in ("/matches/new/", self.url + "host/meetup/"):
+            for field in ("authority_name", "authority_phone"):
+                with self.subTest(url=url, field=field):
+                    values = dict(
+                        data, proof=sample_image(), payment_picture=sample_image("red")
+                    )
+                    values[field] = "  "
+                    response = self.client.post(url, values)
+                    self.assertFormError(
+                        response.context["meeting_form"], field, "This field is required."
+                    )
+        self.assertEqual(Match.objects.count(), 1)
+        self.assertFalse(Meetup.objects.filter(match=self.m).exists())
+
+    def test_old_receipt_requires_payment_picture_on_edit(self):
+        from matches.models import Proof
+
+        self.client.force_login(self.host)
+        saved = Proof.objects.create(match=self.m, jpeg=b"existing")
+        url = self.url + "host/meetup/"
+        data = {
+            "address": "Test turf, gate 12",
+            "authority_name": "Example office",
+            "authority_phone": "9123456789",
+            "phone": "9876543210",
+        }
+        page = self.client.get(url)
+        self.assertTrue(page.context["proof_form"].fields["payment_picture"].required)
+        self.assertFalse(page.context["proof_form"].fields["proof"].required)
+        self.assertContains(self.client.post(url, data), "Upload a picture of your payment")
+        saved.refresh_from_db()
+        self.assertIsNone(saved.payment_jpeg)
+        self.assertRedirects(
+            self.client.post(url, dict(data, payment_picture=sample_image())),
+            self.url + "host/",
+        )
+        saved.refresh_from_db()
+        self.assertTrue(saved.payment_jpeg)
+        self.assertEqual(bytes(saved.jpeg), b"existing")
+        self.assertFalse(saved.share_payment)
+
+    def test_host_required_fields_and_private_picture(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from matches.models import Proof
+
+        self.client.force_login(self.host)
+        url = "/matches/new/"
+        form = dict(
+            self.args,
+            request_id=str(uuid4()),
+            starts_at=self.start.strftime("%Y-%m-%dT20:00"),
+            ends_at=self.start.strftime("%Y-%m-%dT22:00"),
+            address="Practice Park, gate 2",
+            authority_name="Example office",
+            authority_phone="9123456789",
+        )
+        self.assertContains(
+            self.client.post(
+                url, dict(form, proof=sample_image(), payment_picture=sample_image("red"))
+            ),
+            "This field is required",
+        )
+        form["phone"] = "9876543210"
+        self.assertContains(self.client.post(url, form), "Upload the turf booking receipt")
+        self.assertContains(
+            self.client.post(url, dict(form, proof=sample_image(), authority_phone="12")),
+            "Enter a 10-digit",
+        )
+        self.assertContains(
+            self.client.post(
+                url,
+                dict(
+                    form,
+                    proof=sample_image(),
+                    payment_picture=SimpleUploadedFile("bad.jpg", b"bad"),
+                ),
+            ),
+            "readable JPG",
+        )
+        for flags in ({}, {"share_payment": "on"}):
+            self.assertContains(
+                self.client.post(url, dict(form, proof=sample_image(), **flags)),
+                "Upload a picture of your payment",
+            )
+        self.assertEqual(Match.objects.count(), 1)
+
+        def submit(colour):
+            return self.client.post(
+                url, dict(form, proof=sample_image(), payment_picture=sample_image(colour))
+            )
+
+        result = submit("red")
+        self.assertEqual(result.status_code, 303)
+        self.assertEqual(submit("red").status_code, 303)
+        self.assertContains(submit("green"), "already used")
+        match = Match.objects.get(request_id=form["request_id"])
+        self.assertNotIn("9123456789", str(match.publish_payload))
+        self.assertNotIn("Example office", str(match.publish_payload))
+        page = result["Location"]
+        edit = page + "host/meetup/"
+        receipt = page + "proof/"
+        picture = page + "payment-picture/"
+        original = self.client.get(receipt).content
+        host_image = self.client.get(picture)
+        self.assertIn("no-store", host_image["Cache-Control"])
+        self.assertEqual(host_image["Content-Type"], "image/jpeg")
+        self.assertNotEqual(original, host_image.content)
+        self.assertContains(self.client.get(page), "Only you can see")
+        self.client.force_login(self.a)
+        self.assertEqual(self.client.get(picture).status_code, 404)
+        self.assertNotContains(self.client.get(page), "Example office")
+        data = {"size": 1, "accepted_cap_paise": match.cap_paise}
+        booking, _ = execute(self.a, match.pk, "bookings", data, uuid4())
+        self.assertContains(self.client.get(page), "tel:+919123456789")
+        self.assertEqual(self.client.get(receipt).content, original)
+        self.assertEqual(self.client.get(picture).status_code, 404)
+        self.assertNotContains(self.client.get(page), "payment-picture-link")
+
+        def change(**options):
+            self.client.force_login(self.host)
+            current = self.client.get(edit).context["proof_version"]
+            res = self.client.post(edit, dict(form, proof_version=current, **options))
+            # Check the redirect without loading the same host page on each privacy change.
+            self.assertRedirects(res, page + "host/", fetch_redirect_response=False)
+            self.client.force_login(self.a)
+
+        change(share_payment="on")
+        self.assertEqual(self.client.get(picture).content, host_image.content)
+        self.assertContains(self.client.get(page), "payment-picture-link")
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get(picture).status_code, 404)
+        change()
+        self.assertEqual(self.client.get(picture).status_code, 404)
+        change(share_payment="on")
+        execute(self.a, match.pk, "leave", {"booking_id": booking["booking_id"]}, uuid4())
+        self.assertEqual(self.client.get(picture).status_code, 404)
+        change(remove_payment="on")
+        proof = Proof.objects.get(match=match)
+        self.assertEqual(bytes(proof.payment_jpeg), host_image.content)
+        change(payment_picture=sample_image("green"))
+        proof.refresh_from_db()
+        self.assertNotEqual(bytes(proof.payment_jpeg), host_image.content)
+        self.assertFalse(proof.share_payment)
+        self.assertEqual(bytes(proof.jpeg), original)
 
     def test_upi_not_paid_on_launch(self):
         self.client.force_login(self.host)
         url = self.url + "host/meetup/"
-        opts = {"address": "Test entrance 12", "upi_id": "payee@bank"}
+        opts = {
+            "address": "Test entrance 12",
+            "authority_name": "Example office",
+            "authority_phone": "9123456789",
+            "phone": "9876543210",
+            "upi_id": "payee@bank",
+        }
         self.assertContains(self.client.post(url, {**opts, "upi_id": "bad&pa=x"}), "valid UPI")
-        self.client.post(url, opts)
+        self.client.post(
+            url, dict(opts, proof=sample_image(), payment_picture=sample_image("red"))
+        )
         booking = self.book(self.a, 3)
         with patch("matches.services.timezone.now", return_value=self.m.cutoff_at):
             close_due()
@@ -539,7 +824,16 @@ class PlayMergeTests(TestCase):
 
     def test_results_page_size(self):
         for i in range(7):
-            publish(self.host, dict(self.args, request_id=uuid4(), venue=f"Turf {i}"))
+            publish(
+                self.host,
+                dict(
+                    self.args,
+                    request_id=uuid4(),
+                    venue=f"Turf {i}",
+                    starts_at=self.start + timedelta(days=i + 1),
+                    ends_at=self.start + timedelta(days=i + 1, hours=2),
+                ),
+            )
         self.assertEqual(len(self.client.get("/matches/?limit=6").context["matches"]), 6)
         self.assertEqual(len(self.client.get("/matches/?limit=6&page=2").context["matches"]), 2)
         self.assertEqual(len(self.client.get("/matches/?limit=24").context["matches"]), 8)
@@ -584,6 +878,240 @@ class PlayMergeTests(TestCase):
             self.book(self.a, 2, 422, **bad)
         booking = self.m.bookings.get(is_host=True)
         self.send(self.host, "lineup", booking_id=booking.pk, women=4, men=2)
-        self.assertContains(self.client.get("/matches/"), "4 women · 2 men")
+        self.assertNotContains(self.client.get("/matches/"), "Test Turf")
+        self.assertContains(Client().get("/matches/"), "4 women · 2 men")
+        self.assertContains(self.client.get("/me/"), "Test Turf")
         self.send(self.host, "lineup", booking_id=booking.pk, women=0, men=0)
         self.assertContains(self.client.get(self.url), "Lineup not shared")
+
+    def test_duplicate_different_id_and_overlapping_host_or_guest(self):
+        from matches.services import Problem
+
+        with self.assertRaises(Problem):
+            publish(self.host, dict(self.args, request_id=uuid4()))
+        other = publish(self.b, dict(self.args, request_id=uuid4(), venue="Venue B"))
+        self.book(self.a, 2)
+        for user in [self.a, self.host]:
+            with self.assertRaises(Problem) as error:
+                execute(
+                    user,
+                    other.pk,
+                    "bookings",
+                    {"size": 1, "accepted_cap_paise": other.cap_paise},
+                    uuid4(),
+                )
+            self.assertEqual(error.exception.body["code"], "OVERLAP")
+        with self.assertRaises(Problem):
+            publish(self.a, dict(self.args, request_id=uuid4()))
+        publish(
+            self.a,
+            dict(
+                self.args,
+                request_id=uuid4(),
+                starts_at=self.m.ends_at,
+                ends_at=self.m.ends_at + timedelta(hours=1),
+            ),
+        )
+
+    def test_four_search_history_and_stale_size(self):
+        self.client.force_login(self.a)
+        self.assertContains(self.client.get("/matches/?seats=4"), self.url + "?seats=4")
+        self.assertContains(
+            self.client.get(self.url + "?seats=4"), "option selected>4", count=2
+        )
+        booking = self.book(self.a, 4)
+        self.send(self.a, "leave", booking_id=booking["booking_id"])
+        self.book(self.a, 2)
+        self.assertEqual(len(self.client.get("/me/").context["history"]), 0)
+        self.client.force_login(self.b)
+        self.assertContains(self.client.get(self.url + "?seats=4"), "Only 2 left")
+        self.assertEqual(self.client.get(self.url + "?seats=NaN").context["selected"], 1)
+
+    def test_automatic_waitlist_only_by_consent(self):
+        first = self.book(self.a, 4)
+        self.send(self.b, "interests", 201, size=2)
+        self.send(self.c, "interests", 409, size=3, auto_cap=1)
+        self.send(self.c, "interests", 201, size=3, auto_cap=self.m.cap_paise)
+        self.send(self.a, "leave", booking_id=first["booking_id"])
+        self.assertEqual(self.m.confirmed, 9)
+        self.assertTrue(
+            self.m.bookings.filter(leader=self.c, status="CONFIRMED", size=3).exists()
+        )
+        self.assertFalse(self.m.bookings.filter(leader=self.b).exists())
+
+    def test_duplicate_images_on_create_and_edit(self):
+        from matches.forms import ProofForm
+
+        data = {"proof": sample_image(), "payment_picture": sample_image()}
+        self.assertIn("payment_picture", ProofForm({}, data).errors)
+        self.set_meetup()
+        edit = self.url + "host/meetup/"
+        version = self.client.get(edit).context["proof_version"]
+        res = self.client.post(
+            edit,
+            {
+                "address": "Gate 2",
+                "phone": "9876543210",
+                "authority_name": "Turf",
+                "authority_phone": "9123456789",
+                "proof_version": version,
+                "payment_picture": sample_image(),
+            },
+            follow=True,
+        )
+        self.assertContains(res, "two different images")
+
+    def settled(self):
+        booking = self.book(self.a, 2)["booking_id"]
+        with patch(
+            "django.utils.timezone.now", return_value=self.m.ends_at + timedelta(days=1)
+        ):
+            close_due()
+            close_due()
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.state, "COMPLETED")
+        self.assertEqual(self.m.events.filter(kind="complete").count(), 1)
+        return Due.objects.get(booking_id=booking)
+
+    def test_payment_privacy_dispute_and_undo(self):
+        d = self.settled()
+        pay = self.url + "settlement/"
+        url = pay + str(d.booking_id) + "/"
+        self.assertContains(self.client.get(pay), "Message host about payment")
+        self.client.post(
+            url,
+            {
+                "action": "submit",
+                "reference": "TEST123456",
+                "evidence": sample_image(),
+                "revision": 0,
+            },
+        )
+        self.assertEqual(self.client.get(url + "screenshot/").status_code, 200)
+        self.client.force_login(self.b)
+        for part in ["chat/", "screenshot/"]:
+            self.assertEqual(self.client.get(url + part).status_code, 404)
+        self.client.force_login(self.host)
+        self.client.post(pay + "upi/", {"upi_id": "example@bank"})
+        self.assertEqual(self.m.meetup.upi_id, "example@bank")
+        self.assertEqual(self.client.get(url + "screenshot/").status_code, 200)
+        self.client.post(url, {"action": "reject", "note": "Check transfer", "revision": 1})
+        self.client.force_login(self.a)
+        self.assertContains(self.client.get(pay), "Check transfer")
+        self.client.post(url, {"action": "dispute", "note": "Debited", "revision": 2})
+        self.client.post(url, {"action": "undo", "revision": 3})
+        d.refresh_from_db()
+        self.assertEqual(d.review, "DISPUTED")
+        self.send(self.host, "receipts", booking_id=d.booking_id)
+        self.assertEqual(self.client.get(url + "chat/").status_code, 404)
+        self.client.post(url, {"action": "undo", "revision": 1})
+        d.refresh_from_db()
+        self.assertTrue(d.paid)
+        self.client.post(url, {"action": "undo", "revision": 4})
+        d.refresh_from_db()
+        self.assertFalse(d.paid)
+        self.assertEqual(self.client.get(url + "chat/").status_code, 200)
+
+    def test_emergency_and_refund(self):
+        from django.core.management import call_command
+
+        booking = self.book(self.a, 2)["booking_id"]
+        url = self.url + f"settlement/{booking}/"
+        self.send(self.host, "emergency", 409, reason="Rain")
+        with patch("django.utils.timezone.now", return_value=self.m.starts_at):
+            close_due()
+            self.send(self.host, "receipts", booking_id=booking)
+            self.send(self.a, "emergency", 403, reason="Rain")
+            self.send(self.host, "emergency", reason="Rain")
+        d = Due.objects.get(booking_id=booking)
+        self.assertEqual(d.refund, "DUE")
+        self.assertEqual(self.client.get(self.url + "settlement/").context["outstanding"], 0)
+        self.client.post(
+            url, {"action": "sent", "reference": "RETURN123", "revision": d.revision}
+        )
+        self.client.force_login(self.a)
+        self.assertContains(self.client.get(self.url), "Payments &amp; refunds")
+        self.assertContains(self.client.get(self.url + "settlement/"), "RETURN123")
+        self.client.post(url, {"action": "received", "revision": d.revision + 1})
+        d.refresh_from_db()
+        self.assertEqual(d.refund, "REFUNDED")
+        call_command("audit_games")
+
+    def test_gateway_capture_and_refund(self):
+        from matches.gateway import sync
+
+        d = self.settled()
+        with (
+            self.settings(
+                PM_RZP_KEY="rzp_test_demo", PM_RZP_SECRET="dummy", PM_RZP_HOST=str(self.host.pk)
+            ),
+            patch("matches.gateway.api") as api,
+        ):
+            url = self.url + f"settlement/{d.booking_id}/"
+            self.client.post(url, {"action": "checkout", "revision": 0})
+            d.refresh_from_db()
+            link = {
+                "reference_id": d.gateway_ref,
+                "currency": "INR",
+                "id": "plink_1",
+                "amount": 50000,
+                "status": "created",
+                "short_url": "https://rzp.io/i/EXAMPLE",
+            }
+            api.side_effect = [{"payment_links": []}, link]
+            sync(d)
+            d.refresh_from_db()
+            self.assertFalse(d.paid)
+            self.assertEqual(d.gateway_link, "plink_1")
+            api.side_effect = None
+            api.return_value = dict(
+                link,
+                status="paid",
+                amount_paid=1,
+                payments=[{"status": "captured", "payment_id": "pay_1", "amount": 50000}],
+            )
+            with self.assertRaises(ValueError):
+                sync(d)
+            api.return_value["amount_paid"] = 50000
+            sync(d)
+            d.refresh_from_db()
+            self.assertTrue(d.paid)
+            self.client.post(
+                url, {"action": "dispute", "revision": d.revision, "note": "Refund please"}
+            )
+            self.client.force_login(self.host)
+            self.client.post(url, {"action": "refund", "revision": d.revision + 1})
+            d.refresh_from_db()
+            refund = {
+                "id": "rfnd_1",
+                "amount": 50000,
+                "currency": "INR",
+                "payment_id": "pay_1",
+                "status": "pending",
+            }
+            api.side_effect = [{"items": []}, refund, dict(refund, status="processed")]
+            sync(d)
+            d.refresh_from_db()
+            self.assertEqual(d.refund, "PROCESSING")
+            sync(d)
+            d.refresh_from_db()
+            self.assertEqual(d.refund, "REFUNDED")
+
+    def test_waitlist_discovery(self):
+        self.book(self.a, 4)
+        self.client.force_login(self.b)
+        self.assertNotContains(self.client.get("/matches/"), "Test Turf")
+        self.assertContains(self.client.get("/matches/?waitlist=1&seats=2"), "Test Turf")
+        self.assertNotContains(self.client.get("/matches/?waitlist=1&seats=5"), "Test Turf")
+        self.assertContains(
+            self.client.get(self.url + "?seats=2"), "Automatically book my whole group"
+        )
+
+    def test_report_requires_confirmed_guest(self):
+        self.set_meetup()
+        self.send(self.a, "report", 403, reason="Wrong date")
+        self.book(self.a, 2)
+        self.send(self.a, "report", reason="Wrong date")
+        self.send(self.a, "report", 409, reason="Wrong date")
+        self.assertEqual(self.m.events.filter(kind="report").count(), 1)
+        self.assertNotContains(self.client.get(self.url), "Wrong date")

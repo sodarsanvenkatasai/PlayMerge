@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models import Avg, Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -27,7 +28,7 @@ ACTIVE = ("OPEN", "LOCKED")
 @transaction.atomic
 def contact(request, pk):
     games = Match.objects.select_for_update() if request.method == "POST" else Match.objects
-    game = get_object_or_404(games, pk=pk, state__in=ACTIVE)
+    game = get_object_or_404(games, pk=pk, state__in=ACTIVE, ends_at__gt=timezone.now())
     guest = get_object_or_404(roster(game), leader=request.user, is_host=False)
     form = ContactForm(
         request.POST if request.method == "POST" else None,
@@ -52,12 +53,19 @@ def contact(request, pk):
 @login_required
 @never_cache
 @require_GET
-def proof_image(request, pk):
-    game = get_object_or_404(Match, pk=pk, state__in=ACTIVE)
+def proof_image(request, pk, payment=False):
+    game = get_object_or_404(Match, pk=pk, state__in=ACTIVE, ends_at__gt=timezone.now())
     get_object_or_404(roster(game), leader=request.user)
-    proof = get_object_or_404(Proof, match=game)
-    response = HttpResponse(bytes(proof.jpeg), content_type="image/jpeg")
-    response["Content-Disposition"] = 'inline; filename="booking-proof.jpg"'
+    images = Proof.objects.filter(match=game)
+    field = "payment_jpeg" if payment else "jpeg"
+    if payment:
+        images = images.filter(payment_jpeg__isnull=False)
+        if request.user.pk != game.host_id:
+            images = images.filter(share_payment=True)
+    picture = get_object_or_404(images.only(field))
+    response = HttpResponse(bytes(getattr(picture, field)), content_type="image/jpeg")
+    filename = "payment-picture" if payment else "booking-proof"
+    response["Content-Disposition"] = f'inline; filename="{filename}.jpg"'
     response["Content-Security-Policy"] = "default-src 'none'; sandbox"
     response["X-Content-Type-Options"] = "nosniff"
     return response
@@ -67,7 +75,17 @@ def payment(game, dues):
     meetup = getattr(game, "meetup", None)
     if not meetup or not meetup.upi_id:
         return None
-    due = next((row for row in dues if not row.paid and not row.booking.is_host), None)
+    due = next(
+        (
+            row
+            for row in dues
+            if row.collectible
+            and not row.booking.is_host
+            and not row.gateway_ref
+            and not row.review
+        ),
+        None,
+    )
     if not due:
         return None
     whole, frac = divmod(due.amount_paise, 100)

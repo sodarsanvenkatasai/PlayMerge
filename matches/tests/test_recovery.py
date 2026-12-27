@@ -8,7 +8,7 @@ from django.test import Client, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from matches.mailbox import deliver as real_delivery
-from matches.models import EmailChallenge, RecoveryEmail
+from matches.models import EmailChallenge, Preferences, RecoveryEmail
 
 FORGOT = "/accounts/forgot-password/"
 CHECK = "/accounts/verify-email/"
@@ -126,17 +126,125 @@ class RecoveryTests(TransactionTestCase):
                 self.assertFalse(User.objects.filter(username=data["username"]).exists())
         self.delivery.assert_not_called()
 
-    def test_registration_verification(self):
+    def test_signup_then_dashboard_and_optional_verification(self):
         data = {
             "username": "newplayer",
             "recovery_email": "new@example.test",
             "password1": PASSWORD,
             "password2": PASSWORD,
         }
-        self.assertRedirects(self.client.post("/accounts/signup/", data), CHECK)
+        self.assertRedirects(self.client.post("/accounts/signup/", data), "/accounts/login/")
+        self.assertFalse(EmailChallenge.objects.exists())
+        self.delivery.assert_not_called()
+        self.assertNotIn("_auth_user_id", self.client.session)
+        credentials = {
+            "username": data["username"],
+            "password": PASSWORD,
+            "next": "/matches/new/",
+        }
+        self.assertRedirects(
+            self.client.post("/accounts/login/?next=/matches/", credentials), "/me/"
+        )
+        self.assertContains(self.client.get("/me/"), "PLAYER DASHBOARD")
+        self.assertContains(self.client.get("/accounts/settings/"), "Verify email")
         self.assertFalse(RecoveryEmail.objects.filter(address=data["recovery_email"]).exists())
-        self.assertRedirects(self.client.post(CHECK, {"code": self.pin()}), "/accounts/login/")
+        self.assertRedirects(
+            self.client.post(LINK, {"email": data["recovery_email"], "password": PASSWORD}),
+            CHECK,
+        )
+        self.assertRedirects(
+            self.client.post(CHECK, {"code": self.pin()}), "/accounts/settings/"
+        )
         self.assertTrue(RecoveryEmail.objects.filter(address=data["recovery_email"]).exists())
+
+    def test_gmail_signup_without_sender_and_later_verification(self):
+        url = "/accounts/signup/"
+        gmail = "new.player@gmail.com"
+        signup = self.client.get(url)
+        self.assertContains(signup, "yourname@gmail.com")
+        self.assertNotContains(signup, "@example.test")
+        data = {
+            "username": "newplayer",
+            "recovery_email": gmail.upper(),
+            "password1": PASSWORD,
+            "password2": PASSWORD,
+        }
+        self.assertRedirects(self.client.post(url, data), "/accounts/login/")
+        user = User.objects.get(username="newplayer")
+        self.assertEqual(user.game_preferences.pending_email, gmail)
+        self.assertFalse(RecoveryEmail.objects.filter(user=user).exists())
+        self.assertFalse(EmailChallenge.objects.exists())
+        self.delivery.assert_not_called()
+        self.client.force_login(user)
+        self.assertContains(self.client.get("/accounts/settings/"), "Pending verification")
+        with override_settings(
+            PM_MAIL_TEST=False, PM_SMTP_USER="demo@example.org", PM_SMTP_PASSWORD="fake"
+        ):
+            self.client.logout()
+            self.assertRedirects(self.client.post(FORGOT, {"email": gmail}), CHECK)
+            self.delivery.assert_not_called()
+            self.client.force_login(user)
+            self.assertContains(self.client.get(LINK), f'value="{gmail}"')
+            self.assertRedirects(
+                self.client.post(LINK, {"email": gmail, "password": PASSWORD}), CHECK
+            )
+            self.assertEqual(self.delivery.call_args.args[:2], ("smtp", gmail))
+            self.assertRedirects(
+                self.client.post(CHECK, {"code": self.pin()}), "/accounts/settings/"
+            )
+            self.assertEqual(RecoveryEmail.objects.get(user=user).address, gmail)
+            self.assertEqual(Preferences.objects.get(user=user).pending_email, "")
+            self.client.logout()
+            self.delivery.reset_mock()
+            # The pre-verification request is subject to the same 30-second cooldown.
+            EmailChallenge.objects.filter(purpose="reset").update(
+                sent_at=timezone.now() - timedelta(seconds=31)
+            )
+            self.assertRedirects(self.client.post(FORGOT, {"email": gmail}), CHECK)
+            self.assertEqual(self.delivery.call_args.args[:2], ("smtp", gmail))
+
+    def test_pending_change_preserves_verified_address(self):
+        self.client.force_login(self.player)
+        gmail = "pending.address@gmail.com"
+        self.assertRedirects(
+            self.client.post(LINK, {"email": gmail, "password": PASSWORD}),
+            "/accounts/settings/",
+        )
+        self.assertEqual(Preferences.objects.get(user=self.player).pending_email, gmail)
+        self.assertEqual(RecoveryEmail.objects.get(user=self.player).address, ADDRESS)
+        self.assertFalse(EmailChallenge.objects.exists())
+        self.delivery.assert_not_called()
+
+    @override_settings(
+        PM_MAIL_TEST=False, PM_SMTP_USER="demo@example.org", PM_SMTP_PASSWORD="fake"
+    )
+    def test_gmail_signup_with_sender(self):
+        address = "example.player@gmail.com"
+        data = {
+            "username": "mailuser",
+            "recovery_email": address,
+            "password1": PASSWORD,
+            "password2": PASSWORD,
+        }
+        self.assertRedirects(self.client.post("/accounts/signup/", data), "/accounts/login/")
+        self.delivery.assert_not_called()
+        self.assertFalse(EmailChallenge.objects.exists())
+        self.assertRedirects(
+            self.client.post(
+                "/accounts/login/?next=/matches/1/",
+                {"username": "mailuser", "password": PASSWORD},
+            ),
+            "/me/",
+        )
+        self.assertRedirects(
+            self.client.post(LINK, {"email": address, "password": PASSWORD}), CHECK
+        )
+        self.assertEqual(self.delivery.call_args.args[:2], ("smtp", address))
+        self.assertFalse(RecoveryEmail.objects.filter(address=address).exists())
+        self.assertRedirects(
+            self.client.post(CHECK, {"code": self.pin()}), "/accounts/settings/"
+        )
+        self.assertTrue(RecoveryEmail.objects.filter(address=address).exists())
 
     def test_test_mail_does_not_accept_real_address(self):
         self.assertContains(

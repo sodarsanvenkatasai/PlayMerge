@@ -8,21 +8,22 @@
     <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3.6 10a8.6 8.6 0 1 1 1.2 7"/></svg>
   </button>
 </section>
-<form class="filters panel" action="{% url 'list' %}" id="filters" method="get">
+<form class="filters panel" action="{% url 'list' %}" id="filters" data-ist="{% now 'Y-m-d H:i:s' %}" method="get">
 <div><label for="id_city"><svg class="ico"><use href="#pin"/></svg>City</label>{{ filters.city }}{{ filters.city.errors }}</div>
 <div><label for="id_date"><svg class="ico"><use href="#date"/></svg>Match date</label>{{ filters.date }}{{ filters.date.errors }}</div>
 <div><label for="id_seats"><svg class="ico"><use href="#people"/></svg>Group size</label>{{ filters.seats }}{{ filters.seats.errors }}</div>
 <div><label for="id_players"><svg class="ico"><use href="#cricket"/></svg>Players</label>{{ filters.players }}{{ filters.players.errors }}</div>
-<input type="hidden" name="limit" value="{{ per_page }}"><button class="dark"><svg class="ico"><use href="#search"/></svg>Find games</button></form>
-<div class="row section-title"><h2>Open matches <span class="count">{{ page_obj.paginator.count }}</span></h2>
-<div class="layout-controls">{% if filtered %}<a href="{% url 'list' %}">Clear filters</a>{% else %}<small>Earliest first</small>{% endif %}
+{% if waiting %}<input type="hidden" name="waitlist" value="1">{% endif %}<input type="hidden" name="limit" value="{{ per_page }}"><button class="dark"><svg class="ico"><use href="#search"/></svg>Find games</button></form>
+<div class="row section-title"><h2>{% if waiting %}Waitlists{% else %}Open matches{% endif %} <span class="count">{{ page_obj.paginator.count }}</span></h2>
+<div class="layout-controls">{% if filtered %}<a href="{% url 'list' %}">Clear filters</a>{% endif %}<a id="waitlist-toggle" href="?{{ toggle }}">{% if waiting %}Open matches{% else %}Waitlists{% endif %}</a>
 <div class="view-select" aria-label="Match display" role="group" hidden>
 <button aria-label="Grid view" aria-pressed="true" data-layout="grid"><svg class="ico"><use href="#grid"/></svg></button>
 <button aria-label="List view" aria-pressed="false" data-layout="list"><svg class="ico"><use href="#list-mode"/></svg></button>
 </div></div></div>
+{% if waiting %}<p>These matches have too few spots for your group right now. Open one to request an invite or opt into automatic booking.</p>{% endif %}
 <div class="cards" id="results">
 {% for m in matches %}
-<a id="match-{{ m.pk }}" class="card panel" href="{% url 'detail' m.pk %}">
+<a id="match-{{ m.pk }}" class="card panel" href="{% url 'detail' m.pk %}{% if search_size > 1 %}?seats={{ search_size }}{% endif %}">
 <div class="row card-top"><span class="day"><svg class="ico"><use href="#date"/></svg>{{ m.starts_at|date:"D, j M" }}</span><span class="badge {% if m.vacancies <= 2 %}warm{% endif %}">{{ m.vacancies }} spot{{ m.vacancies|pluralize }} left</span></div>
 <div class="card-copy"><h3>{{ m.venue }}</h3>
 <p class="meta"><svg class="ico"><use href="#pin"/></svg>{{ m.area }}, {{ m.city|cityname }}</p>

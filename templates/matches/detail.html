@@ -42,13 +42,14 @@
 {% elif summary.before %}<form data-command="leave" data-confirm="Leaving will free up {% if mine.size == 1 %}your spot{% else %}all {{ mine.size }} spots in your booking{% endif %} for other players." data-keep="Keep booking"><input type="hidden" name="booking_id" value="{{ mine.booking_id }}"><button class="danger full" id="leave">Leave match</button></form>{% endif %}
 {% if match.state != "OPEN" %}<a class="btn soft full" href="{% url 'settlement' match.id %}">View settlement</a>{% endif %}
 {% if match.state == "COMPLETED" %}<a id="reviews-link" class="btn dark full" href="{% url 'reviews' match.pk %}">Rate players &amp; read reviews</a>{% endif %}</section>
-{% elif not user.is_authenticated and summary.before %}<section class="panel pad"><h2>Ready to play?</h2><p>Sign in to join or request an invitation.</p><a class="btn dark full" href="{% url 'login' %}?next={{ request.path }}">Sign in to join</a></section>
+{% elif match.state == "CANCELLED" and has_settlement %}<section class="panel pad"><h2>Game cancelled</h2><a class="btn soft full" href="{% url 'settlement' match.id %}">Payments &amp; refunds</a></section>
+{% elif not user.is_authenticated and summary.before %}<section class="panel pad"><h2>Ready to play?</h2><p>Sign in to join or request an invitation.</p><a class="btn dark full" href="{% url 'login' %}">Sign in to join</a></section>
 {% elif summary.eligible %}
 <section class="panel pad accent">
 {% if interest.status == "INVITED" %}<p class="badge">Invited for {{ interest.size }}</p>{% if interest.size > summary.vacancies %}<p>Your whole group no longer fits. Wait for a spot or choose a smaller group.</p>{% endif %}{% endif %}
 {% if can_join %}<h2>Join this match</h2>
 <form id="join-form" data-command="bookings" data-total="{{ match.total_paise }}" data-count="{{ match.confirmed }}" class="stack">
-<div><label for="party-size">Players including you</label><select name="size" id="party-size">{% for n in sizes %}<option {% if n == interest.size %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+<div><label for="party-size">Players including you</label><select name="size" id="party-size" required>{% if selected > summary.vacancies %}<option selected disabled value="">Only {{ summary.vacancies }} left · choose group size</option>{% endif %}{% for n in sizes %}<option {% if n == selected %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
 <details class="edit-lineup"><summary>Share group counts (optional)</summary>{% include "matches/count_fields.html" %}</details>
 {% if match.audience != 'ALL' %}<label class="check"><input name="eligibility" type="checkbox" value="1" required> I confirm this booking is for {% if match.audience == 'WOMEN' %}women{% else %}men{% endif %} only.</label>{% endif %}
 <div id="quote" role="status"></div>
@@ -58,8 +59,9 @@
 {% else %}<h2>All spots taken</h2><p>Ask for an invite in case a group leaves.</p>{% endif %}</section>
 <section class="panel pad"><h3>{% if interest %}Request for {{ interest.size }} · {{ interest.status|title }}{% else %}Prefer an invitation?{% endif %}</h3>
 <p>Requests and invites do not hold spots. Check My games for updates.</p>
+{% if interest.auto_cap %}<p>On the automatic waitlist. Withdraw to stop automatic booking.</p>{% endif %}
 {% if interest %}<form data-command="withdraw"><input type="hidden" name="interest_id" value="{{ interest.pk }}"><button class="soft full">Withdraw request</button></form>
-{% else %}<form data-command="interests" class="stack"><div><label for="wanted">Group size</label><select name="size" id="wanted">{% for n in all_sizes %}<option>{{ n }}</option>{% endfor %}</select></div>{% if match.audience != 'ALL' %}<label class="check"><input name="eligibility" type="checkbox" value="1" required> I confirm this booking is for {% if match.audience == 'WOMEN' %}women{% else %}men{% endif %} only.</label>{% endif %}<button id="suggest" class="soft full">Request invite</button></form>{% endif %}</section>
+{% else %}<form data-command="interests" class="stack"><div><label for="wanted">Group size</label><select name="size" id="wanted" data-free="{{ summary.vacancies }}">{% for n in all_sizes %}<option {% if n == selected %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>{% if match.audience != 'ALL' %}<label class="check"><input name="eligibility" type="checkbox" value="1" required> I confirm this booking is for {% if match.audience == 'WOMEN' %}women{% else %}men{% endif %} only.</label>{% endif %}{% if summary.vacancies < match.capacity %}<label class="check" id="waitlist-choice"><input type="checkbox" name="auto_cap" value="{{ match.cap_paise }}"> Automatically book my whole group if enough spots open before cutoff. I agree to pay up to ₹{{ cap_inr }} per player. No automatic charge.</label>{% endif %}<button id="suggest" class="soft full">Request invite</button></form>{% endif %}</section>
 {% else %}<div class="panel pad"><h2>Booking closed</h2><p>Explore other games nearby.</p><a href="{% url 'list' %}">Find a game →</a></div>{% endif %}
 </aside></div></div>
 {% endblock %}

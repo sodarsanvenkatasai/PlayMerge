@@ -2,12 +2,12 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 from django.views.generic import RedirectView
 
-from . import accounts, api, extras, recovery, views
+from . import accounts, api, extras, payments, recovery, views
 
 urlpatterns = [
     path("", RedirectView.as_view(pattern_name="list"), name="home"),
     path("accounts/signup/", views.signup, name="signup"),
-    path("accounts/login/", views.Login.as_view(), name="login"),
+    path("accounts/login/", views.PlayerLogin.as_view(), name="login"),
     path("accounts/forgot-password/", recovery.forgot, name="forgot"),
     path("accounts/email/", recovery.link, name="link_email"),
     path("accounts/verify-email/", recovery.email_check, name="email_check"),
@@ -24,7 +24,28 @@ urlpatterns = [
     path("me/alerts/", accounts.inbox, name="inbox"),
     path("matches/<int:pk>/contact/", extras.contact, name="contact"),
     path("matches/<int:pk>/proof/", extras.proof_image, name="proof"),
+    path(
+        "matches/<int:pk>/payment-picture/",
+        extras.proof_image,
+        {"payment": True},
+        name="payment_picture",
+    ),
     path("matches/<int:pk>/reviews/", extras.reviews, name="reviews"),
+    path("matches/<int:pk>/settlement/upi/", payments.add_upi, name="add_upi"),
+    path(
+        "matches/<int:pk>/settlement/<int:booking_id>/", payments.update, name="payment_action"
+    ),
+    path(
+        "matches/<int:pk>/settlement/<int:booking_id>/screenshot/",
+        payments.evidence,
+        name="evidence",
+    ),
+    path(
+        "matches/<int:pk>/settlement/<int:booking_id>/chat/",
+        views.chat,
+        {"payment_only": True},
+        name="payment_chat",
+    ),
     path("me/", views.mine, name="mine"),
     path("api/matches/<int:pk>/", api.endpoint, name="summary"),
     path("api/matches/<int:pk>/<slug:action>/", api.endpoint, name="command"),

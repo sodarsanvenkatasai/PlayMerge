@@ -27,4 +27,8 @@
 <label for="reason">Reason shared with booked groups</label><input id="reason" name="reason" required maxlength="200"><button id="cancel" class="danger">Cancel for everyone</button></form></details>
 {% else %}<form class="panel pad" data-command="lock"><p>The cutoff has passed. Freeze contributions now.</p><button class="dark" id="lock">Lock roster</button></form>{% endif %}
 {% elif match.state != "CANCELLED" %}<a class="btn dark" href="{% url 'settlement' match.id %}">View settlement</a>{% endif %}
+{% if now >= match.cutoff_at and now < match.ends_at and match.state != "CANCELLED" %}
+<details class="panel pad"><summary>Emergency cancellation</summary><p>Use for rain or a venue closure. Paid groups will be due a full refund. Connected payments are refunded through the provider. You must return direct payments yourself.</p>
+<form class="stack" data-command="emergency" data-confirm="Cancel for everyone and authorise full refunds for connected payments?" data-keep="Keep match"><label for="emergency-reason">Reason for booked groups</label><input id="emergency-reason" name="reason" required maxlength="200"><button class="danger">Cancel and refund</button></form></details>{% endif %}
+{% if match.state == "CANCELLED" and has_settlement %}<a class="btn dark" href="{% url 'settlement' match.id %}">Manage refunds</a>{% endif %}
 {% if meeting %}{% include "matches/meeting_card.html" with host=True %}{% endif %}</aside></div></div>{% endblock %}

@@ -21,26 +21,32 @@ flowchart TD
   Auth --> Forgot[".forgot-link → GET or POST /accounts/forgot-password/ · EmailForm #id_email"]
   Forgot --> Lookup["RecoveryEmail.filter address · normalized email → user_id or empty"]
   Lookup --> Challenge["EmailChallenge UUID · address_key + purpose · attempts · sent_at · digest<br/>session email_challenge · transaction.on_commit → mailbox.send for eligible users"]
-  SignupEmail -->|valid form| Challenge
-  LinkEmail -->|password verified| Challenge
+  SignupEmail -->|valid form| SignupSaved["Atomic User save + Preferences.update_or_create user, pending_email · no code"]
+  SignupSaved -->|redirect /accounts/login/| Auth
+  LinkEmail -->|password verified| Delivery{"No SMTP for a real inbox?"}
+  Delivery -->|yes| Pending["Preferences.update_or_create user, pending_email · no code → /accounts/settings/"]
+  Pending -->|can_verify_pending · Verify email| LinkEmail
+  Delivery -->|no| Challenge
   Challenge --> CheckCode["GET or POST /accounts/verify-email/ · #id_code · step, channel, address, wait, expired, link_mode<br/>session-bound row · five attempts · 5 min"]
   CheckCode -->|button data-wait · action resend after 30 s| Challenge
-  CheckCode -->|link| Verified["RecoveryEmail.update_or_create by user → /accounts/settings/ or /accounts/login/"]
+  CheckCode -->|link| Verified["RecoveryEmail.update_or_create by user · clear Preferences.pending_email → /accounts/settings/ or /accounts/login/"]
   CheckCode -->|reset| Grant["approved_at + new digest → /accounts/new-password/ · 5 min"]
   Grant --> ChangePassword["#id_new_password1 and #id_new_password2 · NewPasswordForm.save · retire challenges → /accounts/login/"]
   Auth --> Reveal["button.reveal → aria-controls field id · toggles password display locally"]
   Page --> Detail["GET /matches/{id}/ · visible(user).get(pk=id)<br/>match, summary, mine, host, sizes, cap_inr,<br/>can_join, interest, all_sizes, reason"]
-  Auth["/accounts/login/<br/>POST session + CSRF"] --> Mine["GET /me/ · hosted, joined, invitations, history<br/>#invitations a → match details"]
+  Auth["/accounts/login/<br/>POST session + CSRF · PlayerLogin ignores next"] --> Mine["GET /me/ · hosted, joined, invitations, history<br/>#invitations a → match details"]
   Mine --> Detail
   Mine --> Host
   Page --> Create["GET /matches/new/ · form<br/>#publish-form → POST /matches/new/"]
   Create --> Publish["ScheduleForm · host_size lt capacity<br/>get_or_create(host,request_id) + Booking + Event<br/>303 Location /matches/{id}/"]
   Publish --> Detail
   List --> Size["form.page-size select#limit + Apply → GET /matches/?limit=6, 12 or 24<br/>per_page → Paginator, page_obj, query; default 12"]
-  Host --> EditExtras["GET or POST /matches/{id}/host/meetup/ · OPEN or LOCKED<br/>meeting_form #id_upi_id, proof_form #id_proof, has_proof → Meetup and Proof"]
+  Host --> EditExtras["GET or POST /matches/{id}/host/meetup/ · OPEN or LOCKED<br/>meeting_form #id_upi_id, proof_form #id_proof #id_payment_picture #id_share_payment, has_proof, proof_version → Meetup and Proof"]
   Detail --> Active["Confirmed roster in OPEN or LOCKED → #meetup · meeting"]
   Active --> Directions["#map-link → Maps pin or search · #directions → Google Maps dir destination"]
   Active --> Proof["#proof-link → GET /matches/{id}/proof/ · Proof by match, private JPEG"]
+  Active --> Picture["#payment-picture-link → GET /matches/{id}/payment-picture/ · roster leader, payment_jpeg present and host or share_payment"]
+  Active --> Box["meeting.authority_name, meeting.authority_phone → #call-authority → tel link when supplied"]
   Active --> Phone["Guest #my-contact → /matches/{id}/contact/ · guest, form<br/>POST saves or clears Booking.contact_phone and contact_whatsapp"]
   Phone --> Host
   Ledger --> Pay["Unpaid guest Due, saved upi_id → payment.qr and #upi-pay<br/>upi://pay am = amount_paise / 100 · #copy-upi copies ID"]
@@ -50,7 +56,7 @@ flowchart TD
   Settings --> Wa["#wa-number → send_phone → Verify · #wa-code → verify_phone<br/>Preferences.whatsapp_number after approval"]
   Write --> Inbox["Alert by user → /me/alerts/ · items · POST sets seen=True"]
   Inbox --> Send["deliver_alerts → queued alerts for verified subscribers → Twilio template"]
-  Create --> Meet["meeting_form · #id_address #id_map_pin #id_phone #id_whatsapp<br/>Meetup created in publish transaction"]
+  Create --> Meet["meeting_form · #id_address #id_map_pin #id_phone #id_whatsapp #id_authority_name #id_authority_phone<br/>Meetup created in publish transaction"]
   Host --> Edit["#edit-meetup → GET or POST /matches/{id}/host/meetup/<br/>match, meeting_form · #meetup-form · host=user, state OPEN or LOCKED<br/>select_for_update · Meetup.update_or_create · record meetup → host"]
   Detail --> Private["summary.mine and state OPEN or LOCKED<br/>meeting = Meetup.objects.filter(match=match).first() formatted for #meetup"]
   Private --> Maps["#map-link → supplied Google Maps URL or maps/search query<br/>#call-host → tel, #whatsapp → wa.me if enabled"]
@@ -75,9 +81,21 @@ flowchart TD
   Gate -->|valid| Write["Update booking or interest, record Event and version on mutation<br/>store Command → commit → reload current URL"]
   Worker["start.py every 30s or manage.py lock_due<br/>filter state OPEN, cutoff_at lte now"] --> Lock["lock_roster under same match lock<br/>CONFIRMED order -is_host,id · split<br/>bulk_create Due, expire outstanding requests"]
   Gate -->|lock| Lock
-  Lock --> Ledger["GET /matches/{id}/settlement/<br/>confirmed leader + LOCKED or COMPLETED<br/>match, dues, is_host, outstanding, now · #ledger"]
+  Lock --> Ledger["GET /matches/{id}/settlement/<br/>booking leader with Due + LOCKED, COMPLETED or emergency CANCELLED<br/>match, dues, is_host, outstanding, now · #ledger"]
   Detail --> Ledger
   Ledger -->|".paid receipts or #finish complete"| API
+  Worker --> Ended{"LOCKED and ends_at lte now"}
+  Ended -->|yes| Finish["COMPLETED · clear guest phones · /me/ history · reviews"]
+  Gate -->|bookings| Account["Lock leader account · test confirmed OPEN or LOCKED bookings where starts_at lt end and ends_at gt start"]
+  Account -->|free| Write
+  Gate -->|leave| Queue["Pending interests with auto_cap equal to cap_paise in ID order · check whole group and account"]
+  Queue --> Write
+  Gate -->|emergency| Rain["cutoff_at lte now lt ends_at · cancel bookings · paid guest dues refund DUE"]
+  Rain --> Ledger
+  Ledger --> Action["POST /matches/{id}/settlement/{booking_id}/ · revision and action · host or owning leader only"]
+  Action --> Evidence["GET /matches/{id}/settlement/{booking_id}/screenshot/ · private evidence"]
+  Action --> ChatPay["GET or POST /matches/{id}/settlement/{booking_id}/chat/ · needs_chat · payment_only"]
+  Action --> Provider["Worker reconciles gateway_ref with matching provider capture or refund status"]
 ```
 
 ## 1. Reading the source
@@ -99,6 +117,8 @@ Read `GET /api/matches/1/` for public totals, deadline and the caller's own book
 | invites/ | interest_ids array, version | Host only. Current version, active requests, combined size must fit |
 | leave/ | booking_id | Release caller's complete guest booking before cutoff |
 | cancel/ | reason, 1–200 characters | Host cancels before cutoff. Confirmed groups see the reason |
+| emergency/ | reason | Host cancels from cutoff until the scheduled end and starts refunds |
+| report/ | reason | Confirmed guest flags a host receipt before play ends |
 | lock/ | None | Host can freeze the roster once the deadline passes |
 | receipts/ | booking_id | Host records a guest payment after locking, including after completion |
 | complete/ | None | Host finishes a locked match after its end |
@@ -131,23 +151,23 @@ A successful fresh booking returns 201 with `booking_id`, `size`, `confirmed`, `
 
 ## 4. Evidence for a demo
 
-Show the two-pair suggestion, both confirmations, the change after one pair leaves and the frozen ledger. Then run `TEST.cmd`. The three PostgreSQL tests use separate connections, synchronized threads and real commits. The optimizer test compares the result against all subsets across 2,304 inputs. See [TESTING.md](../TESTING.md) for the scenario and the optional Chrome run.
+Show the two-pair suggestion, both confirmations, the change after one pair leaves and the frozen ledger. Then run `TEST.cmd`. The five PostgreSQL concurrency tests use separate connections, synchronized threads and real commits. The optimizer test compares the result against all subsets across 2,304 inputs. See [TESTING.md](../TESTING.md) for the scenario and the optional Chrome run.
 
 Suggested résumé wording after you have run and understood the code — Built a Django and JavaScript box-cricket platform for group bookings, vacancy matching and cost sharing. Verified concurrent PostgreSQL joins, retry handling and exact cost allocation with automated tests.
 
 ## 5. Contact and directions
 
-The public page shows venue, area and city. Full addresses, map links and optional Indian mobile numbers are in a separate Meetup row. The publication record stores a keyed digest for retry comparison. The summary API and event log omit contact fields. Each confirmed non-host booking has an independent message thread with the host. A different guest, an invitation holder or a former participant cannot access that thread. Rejoining creates a new thread. Ending or cancelling the game closes player access. Records remain in the database. Account access restrictions cannot retract information someone already copied.
+The public page shows venue, area and city. Full addresses, map links, required host mobile and required box authority name and mobile are in a separate Meetup row. The publication record stores a keyed digest for retry comparison. The summary API and event log omit contact fields. Each confirmed non-host booking has an independent message thread with the host. A different guest, an invitation holder or a former participant cannot access that thread. Rejoining creates a new thread. Ending or cancelling the game closes player access. Records remain in the database. Account access restrictions cannot retract information someone already copied.
 
-The shared meeting_card.html partial is loaded by the detail and host templates. meetup_fields.html serves publication and editing. base.css styles .contact-actions as wrapping links, the .single panel to 660px, .thread to 46vh with scrolling, and .bubble.own with a separate background. site.js polls only on a visible conversation and preserves unfinished messages. The ordinary match page still refreshes on version changes. Refresh My games to see the current message totals.
+The shared meeting_card.html partial is loaded by the detail and host templates. meetup_fields.html serves publication and editing. base.css styles .contact-actions as wrapping links, the .single panel to 660px, .thread to 46vh with scrolling, and .bubble.own with a separate background. site.js responds to local WebSocket change notices, polls only on a visible conversation and preserves unfinished messages. The ordinary match page still refreshes on version changes. Refresh My games to see the current message totals.
 
 ## Participant features
 
 The base template loads connect.css after base.css. It adjusts the pager, quick actions, payment images, alerts, reviews and compact breakpoints. The 540px and 375px rules reduce spacing on narrow screens. Access is checked in the views independently of button visibility.
 
-- Receipt images are decoded, resized and saved as JPEG in Proof. A confirmed group leader can open them during OPEN and LOCKED. The host can replace or delete them during these states.
+- Receipt images are decoded, resized and saved as JPEG in Proof. A confirmed group leader can open them during OPEN and LOCKED. The host must supply a receipt and may replace it during these states. Proof.payment_jpeg holds a required separate payment picture. Only hosts can view it until they enable share_payment. Hosts can replace the payment picture. Older matches without a payment picture require one on the next contact edit. Both images are limited to 5 MB each and 16 megapixels. The app does not verify their contents or update the settlement ledger from them.
 - Contact sharing is scoped to a booking and cleared when the guest leaves or the match ends. The host can supply a [Google Maps URL](https://developers.google.com/maps/documentation/urls/get-started) or coordinates. Private phone links and provider subscriptions are independent.
-- [UPI intent](https://developers.google.com/pay/india/api/android/in-app-payments) starts a payment outside PlayMerge. Only the host receipt command marks a guest paid. The payee ID cannot change after locking once set.
+- [UPI intent](https://developers.google.com/pay/india/api/android/in-app-payments) starts a payment outside PlayMerge. Direct UPI requires host confirmation. A configured merchant checkout uses provider reconciliation. The payee ID cannot change after locking once set.
 - A confirmed leader may rate each other leader once per completed game. The reviews page aggregates scores by recipient across games. Comments are available to the author and recipient.
 - Login uses the Django username and password form. See TESTING.md sections 7 and 8 for notification preferences and optional WhatsApp delivery.
 

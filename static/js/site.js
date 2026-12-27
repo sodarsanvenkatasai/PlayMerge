@@ -17,6 +17,60 @@ function refreshLink() {
   link.textContent = 'Refresh match';
   notice.append(' ',link);
 }
+// Use server time in India even if a player opens the calendar in another time zone.
+function setupMatchCalendar() {
+  const start = $('#publish-form #id_starts_at');
+  const end = $('#publish-form #id_ends_at');
+  const search = $('#filters #id_date');
+  if (!start && !search) return;
+  const minute = 60000;
+  const form = (start || search).form;
+  const offset = Date.parse(form.dataset.ist.replace(' ','T')+'Z') - Date.now();
+  // Keep local wall times separate from the device's timezone, including at midnight.
+  const stamp = ms => new Date(ms).toISOString().slice(0,16);
+  const display = new Intl.DateTimeFormat('en-IN', {
+    timeZone:'UTC',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true
+  });
+  const update = () => {
+    const local = stamp(Date.now()+offset);
+    if (search) {
+      search.min = local.slice(0,10);
+      return;
+    }
+    const first = Date.parse(local+'Z') + (Number(start.dataset.lead)+1)*minute;
+    start.min = stamp(first);
+    const selected = start.valueAsNumber;
+    const valid = Number.isFinite(selected) && selected >= first;
+    const from = (valid ? selected : first) + Number(end.dataset.shortest)*minute;
+    end.min = stamp(from);
+    const to = selected + Number(end.dataset.longest)*minute;
+    if (valid) end.max = stamp(to);
+    else end.removeAttribute('max');
+    const startHint = $('#start-hint');
+    const endHint = $('#end-hint');
+    startHint.textContent = 'Earliest start: ' + display.format(first) + ' IST';
+    endHint.textContent = valid
+      ? 'End between ' + display.format(from) + ' and ' + display.format(to) + ' IST.'
+      : 'Choose 30 minutes to 4 hours after the start.';
+    startHint.classList.toggle('error', Boolean(start.value) && !valid);
+    endHint.classList.toggle('error', Boolean(end.value) && !end.validity.valid);
+  };
+  form.addEventListener('input', update);
+  form.addEventListener('focusin', update);
+  window.addEventListener('pageshow', update);
+  document.addEventListener('visibilitychange', update);
+  update();
+  let minuteSeen = Math.floor((Date.now()+offset)/minute);
+  setInterval(() => {
+    const current = Math.floor((Date.now()+offset)/minute);
+    if (current !== minuteSeen) {
+      minuteSeen = current;
+      update();
+    }
+  }, 1000);
+}
+setupMatchCalendar();
+
 if ($('#publish-form')) {
   const calculate = () => {
     const size = $('#id_host_size').valueAsNumber;
@@ -35,6 +89,7 @@ if ($('#join-form')) {
   const form = $('#join-form');
   const quote = () => {
     const size = Number($('#party-size').value);
+    if (!size) { $('#quote').textContent = 'Choose a group size to see the new total.'; return; }
     const total = Number(form.dataset.total);
     const count = Number(form.dataset.count);
     const n = count + size;
@@ -52,7 +107,7 @@ if ($('#copy')) $('#copy').onclick = async () => {
 };
 const texts = {lineup:'Your group’s lineup is updated.', bookings:'Your group is confirmed.', interests:'Request sent. Check My games for updates.',
   withdraw:'Request withdrawn.', invites:'Invitations sent.', leave:'Your group left the match.',
-  cancel:'Match cancelled.', lock:'Roster locked.', receipts:'Receipt recorded.', complete:'Match finished.'};
+  report:'Report saved for staff review.', emergency:'Game cancelled. Check settlement for refunds.', cancel:'Match cancelled.', lock:'Roster locked.', receipts:'Receipt recorded.', complete:'Match finished.'};
 // Only the explicit second action may submit a protected command.
 function inlineCheck(form, trigger) {
   const panel = document.createElement('div');
@@ -102,6 +157,45 @@ function inlineCheck(form, trigger) {
   };
 }
 
+// Slow down background reads independently. Never automatically replay a booking or payment.
+function liveReader(interval) {
+  let failures = 0;
+  let next = 0;
+  let pending = false;
+  return async url => {
+    if (pending || Date.now() < next) return null;
+    pending = true;
+    let wait = 0;
+    try {
+      const response = await fetch(url,{cache:'no-store'});
+      if (response.status === 429 || response.status >= 500) {
+        wait = Number(response.headers.get('Retry-After')) * 1000 || 0;
+        throw Error();
+      }
+      failures = 0;
+      return response;
+    } catch (err) {
+      failures = Math.min(failures + 1, 5);
+      const delay = Math.max(wait, Math.min(60000, interval * 2 ** failures));
+      next = Date.now() + delay + Math.random() * interval;
+      throw err;
+    } finally {
+      pending = false;
+    }
+  };
+}
+
+function subscribe(refresh) {
+  const url = document.body.dataset.live;
+  if (!url || !window.WebSocket) return;
+  let timer;
+  const socket = new WebSocket(url);
+  socket.onmessage = () => {
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 250);
+  };
+  window.addEventListener('pagehide', () => socket.close(), {once:true});
+}
 let busy = false;
 let edited = false;
 if (game) {
@@ -139,7 +233,7 @@ if (game) {
           body:JSON.stringify(payload)
         });
         const result = await response.json();
-        if (response.status < 500) sessionStorage.removeItem(key);
+        if (response.status < 500 && response.status !== 429) sessionStorage.removeItem(key);
         if (response.ok) {
           sessionStorage.setItem(storageKey,texts[action]);
           location.reload();
@@ -156,10 +250,12 @@ if (game) {
       if (check) check.close();
     });
   }
+  const readMatch = liveReader(10000);
   async function checkUpdates() {
     if (busy || document.hidden) return;
     try {
-      const response = await fetch(api,{cache:'no-store'});
+      const response = await readMatch(api);
+      if (!response) return;
       if (!response.ok) throw Error();
       const data = await response.json();
       if (busy) return;
@@ -174,6 +270,7 @@ if (game) {
       if (!busy) message('Live updates paused. Checking again shortly.');
     }
   }
+  subscribe(checkUpdates);
   setInterval(checkUpdates,10000);
   document.addEventListener('visibilitychange',checkUpdates);
   window.addEventListener('pageshow',event => { if (event.persisted) checkUpdates(); });
@@ -184,12 +281,18 @@ if (thread) {
   const bottom = () => { thread.scrollTop = thread.scrollHeight; };
   bottom();
   const status = $('#chat-status');
+  const readChat = liveReader(5000);
   let fetching = false;
   async function refreshChat() {
     if (document.hidden || fetching) return;
     fetching = true;
     try {
-      const response = await fetch(location.href,{cache:'no-store'});
+      const response = await readChat(location.href);
+      if (!response) return;
+      if (response.status===404 && location.pathname.includes('/settlement/')) {
+        location.replace($('.back').href);
+        return;
+      }
       if (response.redirected || [403,404].includes(response.status)) {
         location.replace(location.href);
         return;
@@ -210,6 +313,7 @@ if (thread) {
     } catch { status.textContent = 'Waiting for a connection. Retrying shortly.'; }
     finally { fetching = false; }
   }
+  subscribe(refreshChat);
   setInterval(refreshChat,5000);
   document.addEventListener('visibilitychange',refreshChat);
 }
@@ -383,4 +487,18 @@ for (const block of document.querySelectorAll('.count-fields')) {
   form.addEventListener('input',refreshCounts);
   block.addEventListener('invalid',() => { const details = block.closest('details'); if (details) details.open = true; },true);
   refreshCounts();
+}
+
+if ($('#wanted') && $('#waitlist-choice')) {
+  const wanted = $('#wanted'), label = $('#waitlist-choice'), box = label.querySelector('input');
+  const toggleWaitlist = () => {
+    box.disabled = Number(wanted.value) <= Number(wanted.dataset.free);
+    label.hidden = box.disabled;
+    label.style.display = box.disabled ? 'none' : '';
+    if (box.disabled) box.checked = false;
+    $('#suggest').textContent = box.checked ? 'Join automatic waitlist' : 'Request invite';
+  };
+  wanted.addEventListener('change', toggleWaitlist);
+  box.addEventListener('change',toggleWaitlist);
+  toggleWaitlist();
 }

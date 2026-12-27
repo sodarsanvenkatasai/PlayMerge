@@ -31,8 +31,12 @@ def search(f):
         state="OPEN",
         hidden=False,
         cutoff_at__gt=timezone.now(),
-        confirmed__lte=F("capacity") - (f.get("seats") or 1),
     )
+    needed = F("capacity") - (f.get("seats") or 1)
+    if f.get("waitlist"):
+        qs = qs.filter(confirmed__gt=needed, host_size__lte=needed)
+    else:
+        qs = qs.filter(confirmed__lte=needed)
     if f.get("city"):
         qs = qs.filter(city=slugify(f["city"]))
     if f.get("date"):

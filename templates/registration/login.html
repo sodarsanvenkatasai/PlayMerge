@@ -11,7 +11,7 @@
       {{ form.non_field_errors }}
       {% for field in form.visible_fields %}{% include "registration/field.html" %}{% endfor %}
       <a class="forgot-link" href="{% url 'forgot' %}">Forgot password?</a>
-      <input type="hidden" name="next" value="{{ next }}">
+      {% if next and request.resolver_match.url_name != "login" %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <button class="dark full">Sign in <svg class="ico"><use href="#arrow"/></svg></button>
     </form>
     <p class="switch">New to PlayMerge? <a href="{% url 'signup' %}">Create an account</a></p>

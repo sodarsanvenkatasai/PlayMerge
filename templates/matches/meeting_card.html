@@ -6,10 +6,16 @@
 <div><small>Match host</small><br><strong>{{ meeting.host }}</strong></div></div>
 {% if not host %}<a id="message-host" class="btn dark full" href="{% url 'chat' match.id mine.booking_id %}">Message host</a>
 <a class="btn soft full" id="my-contact" href="{% url 'contact' match.id %}">{% if contact_shared %}Manage my shared number{% else %}Share my phone with host{% endif %}</a>{% endif %}
+{% if match.publish_payload.demo and not meeting.phone %}<p class="feedback">Practice game · No real phone, payment or venue details. Use Messages for testing.</p>{% endif %}
 {% if meeting.phone and host %}<p>Shared with confirmed groups<br><strong>{{ meeting.phone }}</strong>{% if meeting.whatsapp %} · WhatsApp enabled{% endif %}</p>
 {% elif meeting.phone %}
 <div class="contact-actions"><a id="call-host" class="btn soft" href="tel:{{ meeting.phone }}">Call {{ meeting.phone }}</a>
 {% if meeting.whatsapp %}<a id="whatsapp" rel="noopener noreferrer" class="btn soft" target="_blank" href="{{ meeting.whatsapp }}">WhatsApp ↗</a>{% endif %}</div>
+{% endif %}
+{% if meeting.authority_name or meeting.authority_phone %}
+<div class="bottom box-authority"><h3>Box authority</h3>
+{% if meeting.authority_name %}<p>{{ meeting.authority_name }}</p>{% endif %}
+{% if meeting.authority_phone %}<a id="call-authority" class="btn soft full" href="tel:{{ meeting.authority_phone }}">Call turf · {{ meeting.authority_phone }}</a>{% endif %}</div>
 {% endif %}
 <div class="bottom"><h3 class="meta"><svg class="ico"><use href="#pin"/></svg>Turf entrance</h3>
 {% if meeting.address %}<p id="address">{{ meeting.address|linebreaksbr }}</p>
@@ -17,7 +23,12 @@
 {% else %}<p>{% if match.publish_payload.demo %}Demo match. {% endif %}The host hasn’t added the exact entrance yet. {% if host %}Add a full address or pin below.{% else %}Message the host for directions.{% endif %}</p>{% endif %}
 <a id="map-link" class="btn soft full" href="{{ meeting.maps }}" target="_blank" rel="noopener noreferrer">{% if meeting.address %}Open in Google Maps{% else %}Preview area in Google Maps{% endif %} ↗</a>
 {% if meeting.directions %}<a id="directions" class="btn soft full" href="{{ meeting.directions }}" target="_blank" rel="noopener noreferrer">Get directions ↗</a>{% endif %}
-{% if meeting.proof %}<a id="proof-link" class="btn soft full" href="{% url 'proof' match.pk %}" target="_blank" rel="noopener noreferrer">View booking proof ↗</a><small>Uploaded by the host. Check the venue and date.</small>{% endif %}
+{% if meeting.proof %}<a id="proof-link" class="btn soft full" href="{% url 'proof' match.pk %}" target="_blank" rel="noopener noreferrer">View booking proof ↗</a><small>Host-provided and unverified. Check the venue and date with the turf.</small>
+{% if not host %}<details class="proof-report"><summary>Report a problem with the receipt</summary>
+<form class="stack" data-command="report"><label>What looks wrong? Leave out personal or bank details.<input name="reason" required maxlength="200"></label><button class="soft">Report to staff</button></form></details>{% endif %}{% endif %}
+{% if meeting.payment_picture %}
+<a id="payment-picture-link" class="btn soft full" href="{% url 'payment_picture' match.pk %}" target="_blank" rel="noopener noreferrer">View turf payment picture ↗</a>
+<small>{% if host and not meeting.shared_picture %}Only you can see this picture.{% else %}Shared by the host. This picture does not confirm player payments.{% endif %}</small>{% endif %}
 </div>
-{% if host %}<a id="edit-meetup" class="btn dark full" href="{% url 'meetup_edit' match.id %}">Edit contact &amp; directions</a><small>Update the pin, booking proof or UPI ID here.</small>{% endif %}
+{% if host %}<a id="edit-meetup" class="btn dark full" href="{% url 'meetup_edit' match.id %}">Edit contact &amp; directions</a><small>Update the contacts, directions, pictures or UPI ID here.</small>{% endif %}
 </section>

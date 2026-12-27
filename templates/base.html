@@ -5,11 +5,11 @@
 <title>{% block title %}Find a game{% endblock %} · PlayMerge</title>
 <link rel="preload" href="{% static 'fonts/outfit.woff2' %}" as="font" type="font/woff2" crossorigin>
 <link href="{% static 'css/base.css' %}?v=arena2" rel="stylesheet">
-<link href="{% static 'css/connect.css' %}?v=lineups1" rel="stylesheet">
+<link href="{% static 'css/connect.css' %}?v=settlement4" rel="stylesheet">
 <link href="{% static 'css/motion.css' %}?v=wide3" rel="stylesheet">
-<script src="{% static 'js/site.js' %}?v=lineups1" defer></script>
+<script src="{% static 'js/site.js' %}?v=settlement4" defer></script>
 {% block head %}{% endblock %}</head>
-<body class="page-{{ request.resolver_match.url_name }}" data-user="{{ user.pk|default:0 }}">
+{% load game %}<body data-live="{% live_endpoint match booking payment_only %}" class="page-{{ request.resolver_match.url_name }}" data-user="{{ user.pk|default:0 }}">
 <a class="skip" href="#main">Skip to content</a>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
 <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
